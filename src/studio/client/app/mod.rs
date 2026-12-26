@@ -336,6 +336,8 @@ pub struct FreeFoamApp {
     engineLogFilter: EngineLogFilter,
     pendingFacePickPoint: Option<(u32, [f64; 3])>,
     errorToastUntil: Option<Instant>,
+    splashStartedAt: Option<Instant>,
+    splashFadeStartedAt: Option<Instant>,
     renameGroupModal: Option<(u32, String)>,
     renameBodyModal: Option<(u32, String)>,
     mergeGroupsModal: Option<(Vec<u32>, String, String)>,
@@ -383,6 +385,7 @@ impl FreeFoamApp {
         let net = ClusterBridge::spawn(cc.egui_ctx.clone(), endpointCfg.clone());
         let lastEndpoints = endpointCfg;
         let lastEngineCfg = (settings.engineThreads, settings.idleUnloadMin);
+        let _ = crate::ui::uiKit::brandLogoTexture(&cc.egui_ctx);
         Self {
             settings,
             bootGraphics,
@@ -562,6 +565,12 @@ impl FreeFoamApp {
             engineLogFilter: EngineLogFilter::All,
             pendingFacePickPoint: None,
             errorToastUntil: None,
+            splashStartedAt: if std::env::var_os("FREEFOAM_UI_AUDIT_DIR").is_some() {
+                None
+            } else {
+                Some(Instant::now())
+            },
+            splashFadeStartedAt: None,
             renameGroupModal: None,
             renameBodyModal: None,
             mergeGroupsModal: None,

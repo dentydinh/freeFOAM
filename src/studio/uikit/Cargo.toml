@@ -12,5 +12,6 @@ crate-type = ["dylib"]
 [dependencies]
 freeFOAMProtocol.workspace = true
 egui.workspace = true
+png.workspace = true
 serde.workspace = true
 toml.workspace = true

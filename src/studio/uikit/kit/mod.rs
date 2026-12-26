@@ -1,3 +1,4 @@
+pub mod brand;
 pub mod button;
 pub mod feedback;
 pub mod input;
@@ -5,6 +6,7 @@ pub mod layout;
 pub mod overlay;
 pub mod select;
 
+pub use brand::*;
 pub use button::*;
 pub use feedback::*;
 pub use input::*;

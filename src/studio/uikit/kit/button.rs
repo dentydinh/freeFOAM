@@ -651,16 +651,25 @@ pub fn brandMenuBtn(
         pos2(rect.left() + pad, rect.center().y - badgeSide * 0.5),
         vec2(badgeSide, badgeSide),
     );
-    ui.painter()
-        .rect_filled(badgeRect, CornerRadius::same(m.radius.min(4)), tokens.accent);
-    ui.painter().galley(
-        pos2(
-            badgeRect.center().x - monoGalley.size().x * 0.5,
-            badgeRect.center().y - monoGalley.size().y * 0.5 - 0.5,
-        ),
-        monoGalley,
-        monoInk,
-    );
+    if let Some(tex) = crate::kit::brand::brandLogoTexture(ui.ctx()) {
+        ui.painter().image(
+            tex.id(),
+            badgeRect,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    } else {
+        ui.painter()
+            .rect_filled(badgeRect, CornerRadius::same(m.radius.min(4)), tokens.accent);
+        ui.painter().galley(
+            pos2(
+                badgeRect.center().x - monoGalley.size().x * 0.5,
+                badgeRect.center().y - monoGalley.size().y * 0.5 - 0.5,
+            ),
+            monoGalley,
+            monoInk,
+        );
+    }
     ui.painter().galley(
         pos2(
             badgeRect.right() + m.gapX * 0.9,

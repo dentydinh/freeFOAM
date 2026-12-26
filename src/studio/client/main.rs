@@ -13,6 +13,33 @@ use egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use ui::settings::{GraphicsPowerPref, GraphicsSettings};
 
+const BRAND_LOGO_PNG: &[u8] = include_bytes!("../../../assets/brand/freeFOAMLogo256.png");
+
+fn loadWindowIcon() -> Option<Arc<egui::IconData>> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(BRAND_LOGO_PNG));
+    let mut reader = decoder.read_info().ok()?;
+    let bufSize = reader.output_buffer_size()?;
+    let mut buf = vec![0u8; bufSize];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => raw.to_vec(),
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
+            for chunk in raw.chunks_exact(3) {
+                out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+            }
+            out
+        }
+        _ => return None,
+    };
+    Some(Arc::new(egui::IconData {
+        rgba,
+        width: info.width,
+        height: info.height,
+    }))
+}
+
 fn main() -> eframe::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter("info,wgpu_core=warn,wgpu_hal=warn")
@@ -40,12 +67,17 @@ fn main() -> eframe::Result<()> {
         }));
     }
 
+    let mut viewportBuilder = egui::ViewportBuilder::default()
+        .with_title("freeFOAM Studio")
+        .with_inner_size([1440.0, 900.0])
+        .with_min_inner_size([960.0, 600.0])
+        .with_decorations(false);
+    if let Some(iconData) = loadWindowIcon() {
+        viewportBuilder = viewportBuilder.with_icon(iconData);
+    }
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("freeFOAM Studio")
-            .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([960.0, 600.0])
-            .with_decorations(false),
+        viewport: viewportBuilder,
         depth_buffer: 0,
         stencil_buffer: 0,
         multisampling: 1,

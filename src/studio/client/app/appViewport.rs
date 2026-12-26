@@ -5997,6 +5997,58 @@ impl eframe::App for FreeFoamApp {
             }
         }
         self.popupBringToFront = None;
+        if let Some(started) = self.splashStartedAt {
+            let elapsed = started.elapsed().as_secs_f32();
+            let (progress, statusText) = if elapsed < 0.25 {
+                (0.22, "Initializing wgpu 30 GPU pipeline...")
+            } else if !self.servers.cadConnected && elapsed < 2.2 {
+                (0.55, "Starting freeFOAMEngine (NVIDIA SMLib v1.0.2 & VTK 9.4)...")
+            } else if self.servers.cadConnected && !self.servers.computeConnected && elapsed < 2.2 {
+                (0.84, "Connecting WSL2 OpenFOAM v2412 compute bridge...")
+            } else {
+                (1.0, "Workspace ready — launching freeFOAM Studio")
+            };
+            let escDismiss = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            if self.splashFadeStartedAt.is_none()
+                && ((self.servers.cadConnected && elapsed >= 0.85) || elapsed >= 2.4 || escDismiss)
+            {
+                self.splashFadeStartedAt = Some(Instant::now());
+            }
+            let opacity = if let Some(fadeStart) = self.splashFadeStartedAt {
+                let fadeT = (fadeStart.elapsed().as_secs_f32() / 0.28).clamp(0.0, 1.0);
+                if fadeT >= 1.0 {
+                    self.splashStartedAt = None;
+                    self.splashFadeStartedAt = None;
+                    0.0
+                } else {
+                    1.0 - fadeT
+                }
+            } else {
+                1.0
+            };
+            if self.splashStartedAt.is_some() {
+                let gpuName = if self.gpuDiag.activeName.is_empty() {
+                    "wgpu 30"
+                } else {
+                    self.gpuDiag.activeName.as_str()
+                };
+                let info = uiKit::StartupSplashInfo {
+                    version: concat!("v", env!("CARGO_PKG_VERSION")),
+                    gpuName,
+                    cadReady: self.servers.cadConnected,
+                    computeReady: self.servers.computeConnected,
+                    progress,
+                    statusText,
+                    opacity,
+                };
+                if uiKit::startupSplashOverlay(&ctx, tokens, &info)
+                    && self.splashFadeStartedAt.is_none()
+                {
+                    self.splashFadeStartedAt = Some(Instant::now());
+                }
+                ctx.request_repaint();
+            }
+        }
         self.tickUiAudit(&ctx);
     }
 }
