@@ -369,6 +369,7 @@ impl eframe::App for FreeFoamApp {
                 } else {
                     (1440.0, 900.0)
                 };
+                ctx.send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(egui::vec2(16384.0, 16384.0)));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(960.0, 600.0)));
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(targetW, targetH)));

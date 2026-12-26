@@ -79,6 +79,8 @@ fn main() -> eframe::Result<()> {
         viewportBuilder
             .with_inner_size([580.0, 340.0])
             .with_min_inner_size([580.0, 340.0])
+            .with_max_inner_size([580.0, 340.0])
+            .with_maximized(false)
             .with_resizable(false)
     };
     if let Some(iconData) = loadWindowIcon() {
@@ -88,7 +90,6 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: viewportBuilder,
         centered: true,
-        persist_window: false,
         depth_buffer: 0,
         stencil_buffer: 0,
         multisampling: 1,
