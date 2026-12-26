@@ -1,0 +1,7 @@
+# CAD & Viewport Guide (en_US)
+
+["viewport.graphics"]
+title = "Graphics & Display Settings"
+dictKey = "Viewport Renderer"
+summary = "Control 3D shading mode, lighting rig, edge visibility, MSAA, section planes, and camera projection."
+hint = "Press F to fit view, F7 to toggle grid, F8 to toggle origin triad."

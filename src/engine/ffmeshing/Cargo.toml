@@ -1,0 +1,12 @@
+[package]
+name = "freefoam-meshing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+freefoam-core.workspace = true
+serde.workspace = true

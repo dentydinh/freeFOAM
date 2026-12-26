@@ -1,0 +1,151 @@
+# cfMesh Setup Guide (en_US) — Audited against cfMesh Foundation User Guide
+
+["cfmesh.dialog"]
+title = "cfMesh Setup"
+dictKey = "system/meshDict"
+summary = "OpenMP body-fitted template mesher supporting Hex-dominant (cartesianMesh), Polyhedral (pMesh), Tetrahedral (tetMesh), and 2D Quad (cartesian2DMesh) meshes from watertight STL/FMS geometry."
+hint = "Select Domain Mode first; use External Flow (Bounding Box) to auto-wrap bodies with surfaceGenerateBoundingBox."
+
+["cfmesh.sizing.workflow"]
+title = "cfMesh Workflow"
+dictKey = "cartesianMesh / pMesh / tetMesh"
+summary = "Selects the cfMesh volume generator executable for your cell topology."
+hint = "cartesianMesh is fastest for hex-dominant CFD; pMesh creates polyhedral meshes."
+
+["cfmesh.sizing.domainMode"]
+title = "Domain Mode"
+dictKey = "surfaceGenerateBoundingBox"
+summary = "Internal Watertight CAD meshes directly inside your closed STL/FMS volume; External Flow wraps your body inside a Cartesian bounding box via surfaceGenerateBoundingBox."
+hint = "Selecting either mode auto-computes smart Max/Boundary/Min cell sizes from the CAD BBox."
+
+["cfmesh.sizing.bboxOffsets"]
+title = "Boundary Offset"
+dictKey = "surfaceGenerateBoundingBox x- x+ y- y+ z- z+"
+summary = "Positive absolute SI meter clearances added outward from your CAD extrema: Row 1 sets (-X, -Y, -Z) and Row 2 sets (+X, +Y, +Z)."
+hint = "Set Z- = 0 m when resting a vehicle directly on a ground plane."
+
+["cfmesh.sizing.maxCellSize"]
+title = "Max Cell Size"
+dictKey = "meshDict.maxCellSize"
+summary = "Global background/maximum interior cell edge length in SI meters."
+hint = "Always satisfy Min Cell Size <= Boundary Cell Size <= Max Cell Size."
+
+["cfmesh.sizing.boundaryCellSize"]
+title = "Boundary Cell Size"
+dictKey = "meshDict.boundaryCellSize"
+summary = "Default target cell edge length along all boundary surfaces in SI meters unless overridden in localRefinement."
+hint = "Override specific patches and refinementThickness in the Refinements tab."
+
+["cfmesh.sizing.boundaryThickness"]
+title = "Boundary Refinement Thickness"
+dictKey = "meshDict.boundaryCellSizeRefinementThickness"
+summary = "Normal distance (m) from all boundary walls over which boundaryCellSize is maintained before transitioning to maxCellSize (0 = off)."
+hint = "Useful for stabilizing boundary-to-core transitions on aerodynamics and duct flows."
+
+["cfmesh.sizing.minCellSize"]
+title = "Min Cell Size"
+dictKey = "meshDict.minCellSize"
+summary = "Minimum cell size permitted during automatic curvature and narrow-feature refinement (set 0 to disable)."
+hint = "Typically 0.2x to 0.5x of Boundary Cell Size."
+
+["cfmesh.refinements.anisoScale"]
+title = "Anisotropic Scale (X / Y / Z)"
+dictKey = "anisotropicSources (box: scaleX/Y/Z)"
+summary = "Directional scaling multipliers along Cartesian X, Y, Z axes inside this anisotropic box (< 1 compresses cells, > 1 stretches cells)."
+hint = "Example: (1.0, 1.0, 0.3) flattens cells vertically along a shear layer or wake."
+
+["cfmesh.refinements.planeNormal"]
+title = "Plane Normal"
+dictKey = "anisotropicSources (plane.normal)"
+summary = "Unit normal vector defining the orientation of the anisotropic scaling plane."
+hint = "Use (0 0 1) for a horizontal ground plane or VOF free-surface band."
+
+["cfmesh.refinements.planeDist"]
+title = "Scaling Distance"
+dictKey = "anisotropicSources (plane.scalingDistance)"
+summary = "Normal distance (m) from the plane over which directional scaling is applied."
+hint = "Set to cover the boundary layer or free-surface wave band height."
+
+["cfmesh.refinements.planeFactor"]
+title = "Scaling Factor"
+dictKey = "anisotropicSources (plane.scalingFactor)"
+summary = "Cell-size multiplier applied along the plane normal within scalingDistance (< 1 refines normal to the plane)."
+hint = "Typical range: 0.25 to 0.6."
+
+["cfmesh.refinements.objThickness"]
+title = "Object Refinement Thickness"
+dictKey = "objectRefinements.refinementThickness"
+summary = "Optional distance buffer (m) around the object primitive (especially useful for Line and Cone shells; 0 = exact volume)."
+hint = "Set > 0 when refining around a 1D Line or thin Cone wake shell."
+
+["cfmesh.refinements.zoneRole"]
+title = "Volume Zone Role (topoSet)"
+dictKey = "system/topoSetDict (cellZoneSet)"
+summary = "Refinement Only refines mesh cells; Cell Zone additionally emits system/topoSetDict and runs topoSet after cfMesh to create a cellZone for MRF, Porous, or Heat Source zones."
+hint = "Supported for Box, Sphere, Cone, and Hollow Cone volumes."
+
+["cfmesh.refinements.fileRef"]
+title = "Surface / Edge File Refinement"
+dictKey = "surfaceMeshRefinement / edgeMeshRefinement"
+summary = "Refines mesh cells around an external STL surface (surfaceMeshRefinement) or extracted feature edge curve (.eMesh/.obj via edgeMeshRefinement)."
+hint = "Use paths relative to the case root, e.g. constant/triSurface/wakeZone.stl."
+
+["cfmesh.layers.globalLayers"]
+title = "Global Layers"
+dictKey = "boundaryLayers.nLayers"
+summary = "Default prism boundary layer count extruded across wall patches."
+hint = "Typical: 3-5 layers for wall functions, 10-15 for wall-resolved y+ <= 1."
+
+["cfmesh.layers.thicknessRatio"]
+title = "Thickness Ratio"
+dictKey = "boundaryLayers.thicknessRatio"
+summary = "Geometric expansion ratio between consecutive prism layers away from the wall."
+hint = "Recommended range: 1.15 to 1.30."
+
+["cfmesh.layers.firstHeight"]
+title = "Max First Layer Height"
+dictKey = "boundaryLayers.maxFirstLayerThickness"
+summary = "Maximum physical height of the first wall-adjacent prism layer in SI meters (set 0 for unconstrained)."
+hint = "Size to match your target wall y+."
+
+["cfmesh.layers.optSmoothNormals"]
+title = "Smooth Normals"
+dictKey = "optimisationParameters.nSmoothNormals"
+summary = "Number of surface normal smoothing iterations during boundary layer optimisation."
+hint = "Default: 3."
+
+["cfmesh.layers.optMaxIterations"]
+title = "Max Optimisation Iterations"
+dictKey = "optimisationParameters.maxNumIterations"
+summary = "Maximum layer smoothing and quality optimisation loops."
+hint = "Default: 5."
+
+["cfmesh.layers.optFeatureSizeFactor"]
+title = "Feature Size Factor"
+dictKey = "optimisationParameters.featureSizeFactor"
+summary = "Controls allowable layer thickness relative to local surface cell size near sharp feature edges."
+hint = "Default: 0.4 (range 0.1 to 0.8)."
+
+["cfmesh.layers.optRelThicknessTol"]
+title = "Relative Thickness Tolerance"
+dictKey = "optimisationParameters.relThicknessTol"
+summary = "Maximum permitted relative thickness variation between neighboring boundary layer cells."
+hint = "Default: 0.1 (increase to 0.3-0.4 on tight curvature)."
+
+["cfmesh.adv.featureAngle"]
+title = "Feature Angle"
+dictKey = "surfaceFeatureEdges -angle"
+summary = "Sharp edge turn-angle threshold in degrees passed to surfaceFeatureEdges when generating the .fms feature surface."
+hint = "Default: 30 deg."
+
+["cfmesh.adv.stopAfter"]
+title = "Stop After Stage"
+dictKey = "workflowControls.stopAfter"
+summary = "Optional debugging switch to halt cfMesh after a specific pipeline stage (templateGeneration, surfaceProjection, boundaryLayerGeneration, etc.)."
+hint = "Leave as Full Mesh (Run All) for normal production meshing."
+
+["cfmesh.adv.renameBoundary"]
+title = "Rename Boundary"
+dictKey = "meshDict.renameBoundary"
+summary = "Assigns a default patch name and OpenFOAM boundary type to unnamed surface regions, plus explicit patch type mapping."
+hint = "Recommended ON to ensure wall/inlet/outlet patch types match CAD roles."

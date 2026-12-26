@@ -1,0 +1,26 @@
+# freeFOAM Studio - System Localization (English US)
+# Add additional locales as assets/i18n/system/<locale>.toml without rebuilding.
+
+localeName = "English (US)"
+
+[app]
+title = "freeFOAM Studio"
+noCaseLoaded = "No OpenFOAM case loaded"
+
+[menu]
+file = "FILE"
+geometry = "GEOMETRY"
+mesh = "MESH"
+simulation = "SIMULATION"
+settings = "SETTINGS"
+
+[mesh]
+notConfigured = "Not configured"
+selectFlowDomain = "Select Flow Domain"
+snappyTitle = "snappyHexMesh Setup"
+cfmeshTitle = "cfMesh Setup"
+
+[dialog]
+close = "Close"
+apply = "Apply"
+cancel = "Cancel"

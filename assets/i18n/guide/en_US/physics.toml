@@ -1,0 +1,163 @@
+# Physics & Boundary Setup Guide (en_US)
+
+["physics.dialog"]
+title = "Physics & Boundary Setup"
+dictKey = "0/ · constant/ · system/"
+summary = "Configure solver models, temperature-evaluated material properties (CoolProp MIT / NIST), gravity, boundary conditions, and field initialization."
+hint = "Edit Solver, Material, Gravity, Boundary Conditions, and Initialization directly in the Model Tree or open the Inspector."
+
+["physics.material.operatingTemp"]
+title = "Operating Temperature (T)"
+dictKey = "constant/transportProperties · constant/thermophysicalProperties"
+summary = "Reference operating temperature in Kelvin used to interpolate fluid density (rho), viscosity (mu, nu), Cp, conductivity (k), and Prandtl number from the CoolProp / NIST property table."
+hint = "Default 293.15 K (20 °C). Properties update live and export directly into OpenFOAM dictionaries."
+
+["physics.material.custom"]
+title = "Custom Material Definition"
+dictKey = "freeFOAM/physics/materials.json"
+summary = "Define a custom Fluid or Solid material with user-supplied constant properties and persist it to your local user physics library."
+hint = "Use a unique alphanumeric ID (e.g. glycol30). Saved materials appear immediately in the Material dropdown."
+
+["physics.bc.type"]
+title = "Boundary Condition Type"
+dictKey = "0/<field>.boundaryField.<patch>.type"
+summary = "OpenFOAM boundary condition type applied to the selected patch for the active field tab."
+hint = "Choose from role-compatible OpenFOAM BC types; parameters update automatically in the dictionary preview below."
+
+["physics.init.mode"]
+title = "Initialization Method"
+dictKey = "0/* · potentialFoam"
+summary = "Choose between Standard uniform internalField initialization (0/*) or Potential Flow initialization (potentialFoam) to generate a smooth divergence-free starting velocity field."
+hint = "Use Potential Flow before SIMPLE/PIMPLE on complex geometries to prevent early solver shock and divergence."
+
+["physics.init.internalField"]
+title = "Standard Internal Field (0/*)"
+dictKey = "0/<field>.internalField"
+summary = "Uniform starting value written to internalField in 0/U, 0/p, 0/T, and turbulence files."
+hint = "Click Compute from Inlet to populate U, p, T, and turbulence (k, omega, epsilon, nut) automatically from your active Inlet boundary patch."
+
+["physics.init.initialiseUBCs"]
+title = "Initialise Velocity BCs"
+dictKey = "potentialFoam -initialiseUBCs"
+summary = "Updates fixed-value and inlet velocity boundary conditions prior to solving the potential flow equation."
+hint = "Recommended ON for almost all internal and external aerodynamic cases."
+
+["physics.init.writePhi"]
+title = "Write Face Flux Field (phi)"
+dictKey = "potentialFoam -writePhi"
+summary = "Writes the divergence-free face flux field 0/phi computed by potentialFoam so the main solver starts strictly mass-conserving."
+hint = "Recommended ON for SIMPLE and PIMPLE solvers."
+
+["physics.init.writeP"]
+title = "Write Potential Pressure Field"
+dictKey = "potentialFoam -writep"
+summary = "Also solves and writes the initial pressure field 0/p from the Bernoulli/potential velocity solution."
+hint = "Keep OFF for basic velocity-only warm start, or turn ON for attached potential flows."
+
+["physics.init.nonOrthoCorrectors"]
+title = "Non-Orthogonal Correctors"
+dictKey = "system/fvSolution.potentialFlow.nNonOrthogonalCorrectors"
+summary = "Number of non-orthogonal correction loops executed inside potentialFoam to stabilize the Laplacian solve on skewed meshes."
+hint = "Use 2 for typical snappyHexMesh / cfMesh grids, or increase to 4–6 on highly non-orthogonal meshes."
+
+["physics.init.setFields"]
+title = "Region Field Patching (setFieldsDict)"
+dictKey = "system/setFieldsDict"
+summary = "Overrides initial 0/* field values inside geometric Box (boxToCell) or Sphere (sphereToCell) regions via OpenFOAM setFields."
+hint = "Essential for VOF multiphase water columns (alpha.water = 1), hot solid/fluid pockets (T), or localized jet zones."
+
+["physics.material.vofPhase2"]
+title = "VOF Secondary Phase & Surface Tension"
+dictKey = "constant/transportProperties (air · sigma)"
+summary = "Defines the secondary gas/fluid phase (alpha = 0) and interfacial surface tension coefficient sigma [N/m] for multiphase VOF solvers such as interFoam."
+hint = "Typical water-air interface at 20 °C uses Liquid Water (Phase 1), Dry Air (Phase 2), and sigma = 0.07 N/m."
+
+["physics.bc.dialog"]
+title = "Boundary Conditions Setup"
+dictKey = "0/U · 0/p · 0/p_rgh · 0/T · 0/k · 0/epsilon · 0/omega · 0/nuTilda · 0/alpha.water"
+summary = "Assign explicit OpenFOAM v2412 boundary conditions per patch grouped by role. All boundary roles are user-assigned or read directly from 0/* and constant/polyMesh/boundary."
+hint = "Use ↑/↓ to browse patches, Shift+Click to multi-select for batch copy, and Apply to 0/ to write validated OpenFOAM v2412 dictionaries."
+
+["physics.bc.kind"]
+title = "Boundary Condition Category"
+dictKey = "0/U · 0/p · constant/polyMesh/boundary"
+summary = "Explicit 1-to-1 OpenFOAM v2412 boundary category pairing velocity, pressure, thermal, turbulence, and phase-fraction fields."
+hint = "Changing category sets canonical v2412 defaults for all active fields without guessing from patch names."
+
+["physics.bc.flowRate"]
+title = "Flow-Rate Inlet / Outlet"
+dictKey = "flowRateInletVelocity · flowRateOutletVelocity · matchedFlowRateOutletVelocity"
+summary = "Prescribes constant mass flow rate (kg/s) or volumetric flow rate (m³/s) across the patch using OpenFOAM v2412 Function1 syntax."
+hint = "Mass flow uses rhoInlet on inlets and rhoOutlet on outlets; matchedFlowRateOutletVelocity balances an outlet against a named inletPatch."
+
+["physics.bc.velocity"]
+title = "Velocity Specification"
+dictKey = "surfaceNormalFixedValue · fixedValue · cylindricalInletVelocity"
+summary = "Defines inlet velocity magnitude normal to the boundary, explicit Cartesian components (Ux, Uy, Uz), or cylindrical axial/radial/swirl flow."
+hint = "Surface-normal velocity automatically writes negative refValue so positive speed flows into the domain."
+
+["physics.bc.pressure"]
+title = "Pressure Boundary Model"
+dictKey = "fixedValue · totalPressure · prghTotalPressure · prghPressure · advective · waveTransmissive"
+summary = "Controls static gauge pressure, total stagnation pressure (p0), hydrostatic-adjusted pressure (p_rgh), or non-reflecting outflow."
+hint = "waveTransmissive requires compressible thermo:psi and gamma; use advective for incompressible non-reflecting outlets."
+
+["physics.bc.wallMotion"]
+title = "Wall Momentum Condition"
+dictKey = "noSlip · slip · partialSlip · translatingWallVelocity · movingWallVelocity · rotatingWallVelocity · fixedShearStress"
+summary = "Specifies velocity constraint on solid walls including stationary no-slip, zero-shear slip, fractional slip, translating/rotating surfaces, or prescribed shear stress."
+hint = "translatingWallVelocity uses Function1 U constant (vx vy vz); rotatingWallVelocity uses omega constant rad/s."
+
+["physics.bc.thermal"]
+title = "Thermal Boundary Condition"
+dictKey = "0/T · 0/alphat · externalWallHeatFluxTemperature · totalTemperature"
+summary = "Configures inlet/outlet temperature or wall heat transfer (Adiabatic, Fixed Temperature, Fixed Gradient, Total Power Q, Heat Flux q, Convection h & Ta, or CHT coupled baffle)."
+hint = "In OpenFOAM v2412, externalWallHeatFluxTemperature uses Q constant (W), Ta constant (K), and uniform q/h; alphat automatically selects compressible vs incompressible wall functions."
+
+["physics.bc.turbulence"]
+title = "Turbulence Inlet & Outlet Specification"
+dictKey = "0/k · 0/epsilon · 0/omega · 0/nuTilda · 0/nut"
+summary = "Defines incoming turbulence quantities via Intensity + Hydraulic Diameter / Length Scale / Viscosity Ratio, direct k/ε/ω values, or Spalart-Allmaras modified viscosity nuTilda."
+hint = "Typical internal duct flow uses 3–5% turbulence intensity and hydraulic diameter Dh = 4A/P."
+
+["physics.bc.wallFunctions"]
+title = "Turbulence & Thermal Wall Functions"
+dictKey = "kqRWallFunction · kLowReWallFunction · nutkWallFunction · nutUSpaldingWallFunction · nutkRoughWallFunction · alphat*WallFunction"
+summary = "Selects near-wall turbulence modeling for standard high-Re (y+ 30–300), low-Re (y+ < 1), all-y+ Spalding blending, or rough walls (Ks, Cs)."
+hint = "Jayatilleke thermal wall function improves convective heat transfer prediction across Prandtl numbers."
+
+["physics.bc.vof"]
+title = "Multiphase VOF Phase Fraction"
+dictKey = "0/alpha.water · constantAlphaContactAngle · variableHeightFlowRate"
+summary = "Sets liquid volume fraction (0 = gas, 1 = liquid) on inlets/outlets or wall contact angle theta0 (degrees) for VOF solvers such as interFoam."
+hint = "Use 90° (zeroGradient) for neutral wetting, <90° for hydrophilic walls, and >90° for hydrophobic walls."
+
+["physics.material.dialog"]
+title = "Material & Thermophysics Setup"
+dictKey = "constant/thermophysicalProperties · constant/transportProperties"
+summary = "Unified OpenFOAM v2412 material and thermophysical law editor supporting compiled heRhoThermo/hePsiThermo combinations, Sutherland/Eucken, JANAF, Polynomial, Tabulated NIST tables, and incompressible rheology."
+hint = "Edits cache automatically to freeFOAM/materialCache.ffb; click Apply to constant/ to write and validate via WSL foamDictionary."
+
+["physics.material.thermoType"]
+title = "Thermophysical Base & Energy Form"
+dictKey = "constant/thermophysicalProperties.thermoType"
+summary = "Selects the compiled OpenFOAM v2412 thermo specialization (heRhoThermo for buoyant/density solvers, hePsiThermo for high-speed compressibility solvers) and energy variable."
+hint = "All dropdowns are strictly constrained to OpenFOAM v2412 compiled tuples to prevent Unknown thermoType crashes."
+
+["physics.material.eos"]
+title = "Equation of State"
+dictKey = "thermoType.equationOfState"
+summary = "Defines density relation: perfectGas (p/RT), incompressiblePerfectGas (pRef/RT for low-Mach Ma < 0.3 buoyancy), Boussinesq, rhoConst, icoPolynomial, icoTabulated, or PengRobinsonGas."
+hint = "For buoyantSimpleFoam at low Mach (< 0.3), incompressiblePerfectGas often converges faster and smoother than perfectGas."
+
+["physics.material.thermo"]
+title = "Thermodynamics Model"
+dictKey = "thermoType.thermo"
+summary = "Defines specific heat capacity and enthalpy/internal-energy integration: hConst (Cp), eConst (Cv), janaf (7-coeff NASA polynomials), hPolynomial (CpCoeffs<8>), or hTabulated (direct NIST table)."
+hint = "Use hTabulated or janaf when temperature spans hundreds of Kelvin and Cp varies significantly."
+
+["physics.material.transport"]
+title = "Transport & Viscosity Law"
+dictKey = "thermoType.transport · constant/transportProperties.transportModel"
+summary = "Defines dynamic viscosity mu(T) and thermal conductivity kappa(T): sutherland (As, Ts + Eucken kappa), const (mu, Pr), polynomial (muCoeffs<8>, kappaCoeffs<8>), tabulated (direct NIST), or incompressible non-Newtonian models."
+hint = "Use Auto-Fit NIST or the Fluent 3-Coeff (mu0, T0, S) converter to compute OpenFOAM Sutherland (As, Ts) coefficients accurately."

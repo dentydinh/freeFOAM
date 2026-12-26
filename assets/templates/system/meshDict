@@ -1,0 +1,76 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+|             *             | freeFOAM: The OpenFOAM GUI by Denty DINH        |
+|            ***            | Version:  All OpenFOAM Versions (v18xx - of10+) |
+|      ***************      | License:  Unlimited (Mesh fine without crying)  |
+|        ***********        | Notice:   No 4-core cap. No 512k cell paywall.  |
+|         *********         | Motto:    "Your RAM is the only mesh limit"     |
+|        ***     ***        | Contact:  denty.dinh@gmail.com                  |
+|       *           *       |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      meshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+surfaceFile         "geometry.stl";
+
+maxCellSize         0.05;
+boundaryCellSize    0.01;
+minCellSize         0.002;
+
+localRefinement
+{
+}
+
+objectRefinements
+{
+}
+
+anisotropicSources
+{
+}
+
+boundaryLayers
+{
+    optimiseLayer           1;
+    untangleLayers          1;
+    untanglingAngle         60;
+
+    optimisationParameters
+    {
+        nSmoothNormals          3;
+        maxNumIterations        5;
+        featureSizeFactor       0.4;
+        reCalculateNormals      1;
+        relThicknessTol         0.1;
+    }
+
+    patchBoundaryLayers
+    {
+    }
+}
+
+renameBoundary
+{
+    defaultName     fixedWalls;
+    defaultType     wall;
+
+    newPatchNames
+    {
+    }
+}
+
+meshQualitySettings
+{
+    maxNonOrthogonality 65;
+    maxSkewness         4;
+    minPyramidVolume    1e-13;
+    faceFlatness        0.85;
+}
+
+// ************************************************************************* //

@@ -1,0 +1,151 @@
+# SpaceClaim-Style CAD Toolbox & Direct Modeling Guide (en_US)
+
+["cad.toolbox"]
+title = "CAD Tool Palette"
+dictKey = "SMLib B-Rep · SI [m]"
+summary = "Floating Advance Steel-style tool palette organizing SpaceClaim direct modeling, CFD preparation, B-Rep repair, smart selection, UCS view, and diagnostics."
+hint = "Hover any icon for 0.5 s to inspect its name and shortcut. Click Pin to keep the palette anchored while orbiting the 3D viewport."
+
+["cad.tool.select"]
+title = "Select (S)"
+dictKey = "Click · Double-Click Loop · Triple-Click Solid"
+summary = "Pick faces, edges, vertices, named patches, or solid bodies. Double-click selects a smooth tangent chain; triple-click selects the entire solid body."
+hint = "Hold Shift to add, Ctrl to toggle, or drag a Window (L->R) / Crossing (R->L) box."
+
+["cad.tool.pull"]
+title = "Pull (P)"
+dictKey = "SmApiCreateCurveSweepFromFaces · SmApiOffsetBrepFull · SmApiFilletEdges"
+summary = "Context-sensitive Pull in SI [m]: extrude planar Surfaces into watertight solids (Auto/Add/Cut/New, Both Sides), fillet/chamfer picked Edges, or offset Solids."
+hint = "Pick a surface, face, or edge, drag the 3D arrow or enter an SI distance [m] in the live dimension box, then press Enter or Complete."
+
+["cad.tool.move"]
+title = "Move / Rotate Model (M)"
+dictKey = "SmApiTranslate · SmApiRotate · SmApiScale · SmApiBrepCopy"
+summary = "Move (Translate/Scale) and Rotate Model on the 6-DOF handle aligned to the Compass UCS: drag 3 translate arrows or 3 quarter-circle rotation arcs (Rx/Ry/Rz), toggle Copy (Ctrl), or press U to relocate Anchor."
+hint = "Drag any arrow or rotation arc in the 3D viewport, or type an exact SI value [m] / [deg] into the live dimension box."
+
+["cad.tool.fill"]
+title = "Fill / Remove Fillets (F)"
+dictKey = "SmApiRemoveFillet · SmApiHealBrep · SmApiStitchIntoSolid"
+summary = "Auto mode caps open B-Rep lamina edges when present or strips fillets/rounds into clean sharp faces; manual modes select Remove Fillets or Heal & Cap directly."
+hint = "Ideal before snappyHexMesh or cfMesh to close open shells or eliminate tiny sliver fillets."
+
+["cad.tool.combine"]
+title = "Combine / Boolean (I)"
+dictKey = "SmApiBooleanDifference · SmApiBooleanUnion · SmApiBooleanIntersection"
+summary = "Perform B-Rep boolean Subtract, Union, or Intersect using a target solid and a cutting primitive or secondary body, with optional Keep Cutter retention."
+hint = "Enable Keep Cutter to preserve the tool body after subtracting cavities or splitting regions."
+
+["cad.tool.splitBody"]
+title = "Split Body"
+dictKey = "SmApiCut"
+summary = "Slice the active B-Rep solid cleanly across a picked planar face or coordinate plane (XY, YZ, XZ) with live 3D plane preview."
+hint = "Pick any planar face to align the cutter, adjust offset [m], or flip normal before clicking Complete."
+
+["cad.tool.splitFace"]
+title = "Split Face"
+dictKey = "SmApiCut · Imprint"
+summary = "Imprint a cutting plane across faces to subdivide large surfaces into distinct CFD inlet, outlet, or wall boundary patches."
+hint = "After splitting, select the new sub-face and press N to assign an OpenFOAM Named Patch."
+
+["cad.tool.shell"]
+title = "Shell / Offset"
+dictKey = "SmApiShellBrepFull · SmApiOffsetBrepFull"
+summary = "Hollow a solid body with uniform wall thickness [m] or create an extended B-Rep offset shell."
+hint = "Positive thickness offsets outward; negative thickness hollows inward."
+
+["cad.tool.enclosure"]
+title = "Fluid Enclosure"
+dictKey = "SmApiCreateBox · SmApiCreateCylinder · SmApiBooleanDifference"
+summary = "Generate an external CFD fluid domain (Box or Cylinder) around the CAD geometry with 6-directional SI cushions (-X/+X/-Y/+Y/-Z/+Z) and live 3D wireframe preview."
+hint = "Typical external aero rule: 3-5L upstream, 8-10L wake downstream (+X), 3-5L sides/top."
+
+["cad.tool.volumeExtract"]
+title = "Fluid Volume Extract"
+dictKey = "SmApiCreatePlanarFaces · SmApiStitchIntoSolid"
+summary = "Extract an internal fluid cavity by selecting opening cap faces/edges and one internal seed face, with live Preview Inside Faces leak detection."
+hint = "If Preview Inside Faces spills onto exterior faces, add missing cap faces/edges before clicking Complete."
+
+["cad.tool.shareTopo"]
+title = "Share Topology"
+dictKey = "SmApiNonManifoldBoolean · SmApiStitchAdvanced"
+summary = "Imprint and stitch coincident multi-body contact faces into conformal shared topology for CHT / multi-region OpenFOAM meshes."
+hint = "Run Check Geometry afterward to confirm zero open lamina edges."
+
+["cad.tool.repair"]
+title = "Repair & Stitch"
+dictKey = "SmApiHealBrep · SmApiStitchAdvanced · SmApiStitchIntoSolid"
+summary = "Detect and repair B-Rep gaps, open lamina edges, and topology defects within a user-specified 3D stitching tolerance [m]."
+hint = "Default 1e-4 m (0.1 mm). Re-run Check Geometry to verify watertight manifold solid status."
+
+["cad.tool.checkGeom"]
+title = "Check Geometry & Mass Properties"
+dictKey = "SmApiBrepComputeMassProperties · SmApiStitchIntoSolid"
+summary = "Query exact SMLib B-Rep diagnostics: volume [m3], surface area [m2], centroid, bounding box [m], face/edge counts, and watertight solid status."
+hint = "Read-only inspection that never mutates your CAD model."
+
+["cad.tool.seedBound"]
+title = "Seed & Boundary Selection"
+dictKey = "Multi-Bucket BFS"
+summary = "Select bounding stopper faces/edges in Bucket 1 (amber), then pick one Seed face in Bucket 2 (cyan) to flood-fill the entire enclosed region in one click."
+hint = "Press N immediately after flood-fill to create an OpenFOAM Named Patch from the enclosed faces."
+
+["cad.tool.sketch2d"]
+title = "Direct 2D Sketch (Alt+K)"
+dictKey = "SmApiCreate* · SmApiOrderCurves · SmApiCreatePlanarFaces · SmApiCreateLinearSweep"
+summary = "Draw exact SI 2D profiles (Circle, Rectangle, Polygon, Arc, Line, Spline) on XY/YZ/XZ or any picked planar CAD face with metric grid snap, then extrude (New/Add/Cut) directly into 3D solids."
+hint = "Use Cut mode to punch exact circular or rectangular CFD inlet/outlet ports through existing solid bodies."
+
+["cad.tool.revolve"]
+title = "Revolve 3D (Alt+R)"
+dictKey = "SmApiCreateRotationalSweep"
+summary = "Revolve a 2D sketch profile around a chosen axis (X, Y, or Z) by up to 360 deg to create nozzles, diffusers, elbows, cyclone chambers, or axisymmetric rotors."
+hint = "Keep the sketch profile offset from the revolution axis for hollow rings/nozzles."
+
+["cad.tool.pipeSweep"]
+title = "Pipe / Duct Sweep"
+dictKey = "SmApiCreatePipeSweep · SmApiCreateCurveSweep"
+summary = "Sweep a circular cross-section along an arc or spline path curve to build smooth CFD pipes, bends, and manifolds."
+hint = "Radius and path coordinates are in SI meters [m]."
+
+["cad.tool.loft"]
+title = "Loft Transition"
+dictKey = "SmApiCreateSkin · SmApiCreateCone"
+summary = "Generate a smooth tapered transition solid between start and end diameters over a specified SI height [m]."
+hint = "Useful for converging/diverging nozzles and duct reducers."
+
+["cad.tool.primitive"]
+title = "Insert CFD Primitive (Alt+I)"
+dictKey = "SmApiCreateBox · SmApiCreateCylinder · SmApiCreateSphere · SmApiCreateCone · SmApiCreateTorus"
+summary = "Insert exact SI solid primitives as independent bodies in the multi-body SMLib registry for MRF rotor zones, porous regions, baffles, or refinement volumes."
+hint = "Assign a CFD role (Solid, Fluid, MRF, Porous) and combine with Share Topology for conformal multi-region meshes."
+
+["cad.tool.mirror"]
+title = "Mirror Body"
+dictKey = "SmApiBrepCopy · SmBrep::Mirror"
+summary = "Mirror the active B-Rep solid cleanly across XY, YZ, or XZ symmetry planes using native SMLib topology mirroring."
+hint = "Enable Keep Original to build full symmetric assemblies from half-models."
+
+["cad.tool.pattern"]
+title = "Linear / Circular Pattern"
+dictKey = "SmApiBrepCopy · SmApiTranslate · SmApiRotate"
+summary = "Replicate a B-Rep solid along a linear pitch [m] or circular angular array [deg] for heat sink fins, tube banks, or turbomachinery blades."
+hint = "All patterned instances become independent bodies in the multi-body SMLib session."
+
+["cad.tool.interference"]
+title = "Interference Detection"
+dictKey = "SmApiBrepRelationship · SmApiBooleanIntersection"
+summary = "Read-only multi-body interference analysis detecting overlapping volumes [m3] and contact relationships before Share Topology or meshing."
+hint = "Zero interference or resolved conformal Share Topology is required for clean multi-region CHT/MRF meshes."
+
+["cad.tool.exactMeasure"]
+title = "Exact B-Rep Distance"
+dictKey = "SmApiBrepDistance · SmApiBrepClosestPoint"
+summary = "Query exact analytical minimum surface gap [m] between two B-Rep bodies to size narrow-gap mesh cells accurately."
+hint = "Uses exact SMLib NURBS/B-Rep surface distance rather than triangle-mesh approximation."
+
+["cad.tool.removeFaces"]
+title = "Remove Faces & Heal"
+dictKey = "SmApiSimpleFaceStitch · SmApiHealBrep"
+summary = "Delete selected non-essential faces and re-stitch neighboring B-Rep faces into a clean solid."
+hint = "Select faces in the 3D viewport first, then click Complete."

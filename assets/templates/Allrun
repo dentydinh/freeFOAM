@@ -1,0 +1,16 @@
+#!/bin/sh
+# freeFOAM-managed
+cd "${0%/*}" || exit 1
+. "${WM_PROJECT_DIR:?WM_PROJECT_DIR not set}/bin/tools/RunFunctions"
+
+SOLVER="__SOLVER__"
+NPROCS="__NPROCS__"
+PARALLEL="__PARALLEL__"
+
+if [ "$PARALLEL" = "true" ] && [ "$NPROCS" -gt 1 ]; then
+    runApplication decomposePar -force
+    runParallel "$SOLVER" "$NPROCS"
+    runApplication reconstructPar
+else
+    runApplication "$SOLVER"
+fi

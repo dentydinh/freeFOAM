@@ -1,0 +1,316 @@
+namespace ff.assets;
+
+enum SchemaValueKind : ubyte {
+    Null = 0,
+    Bool = 1,
+    Number = 2,
+    Text = 3,
+    Vec3 = 4
+}
+
+table SchemaValue {
+    kind: SchemaValueKind = Null;
+    boolVal: bool = false;
+    numVal: double = 0.0;
+    strVal: string;
+    vec3Val: [double];
+}
+
+table StringPair {
+    key: string;
+    val: string;
+}
+
+table ColorSwatchAsset {
+    id: string;
+    name: string;
+    hex: string;
+}
+
+table ColorPaletteAsset {
+    id: string;
+    label: string;
+    category: string;
+    swatches: [ColorSwatchAsset];
+}
+
+table ColorPalettesBundle {
+    palettes: [ColorPaletteAsset];
+}
+
+table NonOrthoTupleAsset {
+    snGrad: string;
+    laplacian: string;
+    nonOrtho: uint32 = 0;
+}
+
+table SolveRulesBundle {
+    symmetricFields: [string];
+    symSolvers: [string];
+    asymSolvers: [string];
+    symPreconditioners: [string];
+    asymPreconditioners: [string];
+    symSmoothers: [string];
+    asymSmoothers: [string];
+    steadyDdtSchemes: [string];
+    transientDdtSchemes: [string];
+    nonOrthoCoupling: [NonOrthoTupleAsset];
+}
+
+table FieldSchemaAsset {
+    id: string;
+    label: string;
+    foamClass: string;
+    valueKind: string;
+    dimensionsIncompressible: [byte];
+    dimensionsCompressible: [byte];
+    defaultInternalIncompressible: SchemaValue;
+    defaultInternalCompressible: SchemaValue;
+    isTurbulence: bool = false;
+    isThermal: bool = false;
+    isMultiphase: bool = false;
+}
+
+table FieldsBundle {
+    version: uint32 = 1;
+    fields: [FieldSchemaAsset];
+}
+
+table SolverSchemaAsset {
+    id: string;
+    label: string;
+    category: string;
+    description: string;
+    timeMode: string;
+    pressureField: string;
+    pressureMode: string;
+    algorithm: string;
+    requiresThermo: bool = false;
+    requiresGravity: bool = false;
+    requiresEnergy: bool = false;
+    requiresVof: bool = false;
+    supportsTurbulence: bool = false;
+    baseFields: [string];
+    defaultDeltaT: double = 1.0;
+    defaultEndTime: double = 100.0;
+    defaultWriteInterval: double = 10.0;
+    residualFields: [string];
+    installed: bool = false;
+}
+
+table SolversBundle {
+    version: uint32 = 1;
+    solvers: [SolverSchemaAsset];
+}
+
+table TurbulenceModelAsset {
+    id: string;
+    label: string;
+    simulationType: string;
+    modelKey: string;
+    fieldsIncompressible: [string];
+    fieldsCompressible: [string];
+    requiresWallDist: bool = false;
+    defaultWallBcs: [StringPair];
+    defaultInletBcs: [StringPair];
+    defaultOutletBcs: [StringPair];
+}
+
+table RheologyParamAsset {
+    key: string;
+    label: string;
+    dimensions: [byte];
+    defaultVal: SchemaValue;
+}
+
+table RheologyModelAsset {
+    id: string;
+    label: string;
+    params: [RheologyParamAsset];
+}
+
+table TurbulenceModelsBundle {
+    version: uint32 = 1;
+    models: [TurbulenceModelAsset];
+    rheologyModels: [RheologyModelAsset];
+}
+
+table PatchRoleAsset {
+    id: string;
+    label: string;
+    color: [ubyte];
+    isBoundary: bool = true;
+    autoTagPatterns: [string];
+    defaultBcByField: [StringPair];
+}
+
+table BcParamAsset {
+    key: string;
+    ofKey: string;
+    label: string;
+    kind: string;
+    dimensions: [byte];
+    defaultVal: SchemaValue;
+    hasMin: bool = false;
+    minVal: double = 0.0;
+    hasMax: bool = false;
+    maxVal: double = 0.0;
+    options: [string];
+    ofFormat: string;
+    negate: bool = false;
+    onlyWhen: [StringPair];
+}
+
+table BcTypeAsset {
+    id: string;
+    ofType: string;
+    label: string;
+    fields: [string];
+    roles: [string];
+    prescribesDirichletP: bool = false;
+    autoCalc: bool = false;
+    parameters: [BcParamAsset];
+    extraEntries: [StringPair];
+}
+
+table BoundaryConditionsBundle {
+    version: uint32 = 1;
+    roles: [PatchRoleAsset];
+    bcTypes: [BcTypeAsset];
+}
+
+struct MaterialTempPointAsset {
+    tK: double;
+    rho: double;
+    mu: double;
+    cp: double;
+    k: double;
+}
+
+table MaterialSchemaAsset {
+    id: string;
+    name: string;
+    phase: string;
+    category: string;
+    formula: string;
+    description: string;
+    provenance: string;
+    rho: double = 1.0;
+    nu: double = 0.0;
+    mu: double = 0.0;
+    cp: double = 0.0;
+    k: double = 0.0;
+    pr: double = 0.0;
+    mw: double = 0.0;
+    beta: double = 0.0;
+    tRef: double = 293.15;
+    tempTable: [MaterialTempPointAsset];
+}
+
+table MaterialsBundle {
+    version: uint32 = 1;
+    materials: [MaterialSchemaAsset];
+}
+
+table SolveCatalogBundle {
+    version: uint32 = 1;
+    ddtSchemes: [string];
+    gradSchemes: [string];
+    divVelocitySchemes: [string];
+    divScalarSchemes: [string];
+    divAlphaSchemes: [string];
+    laplacianSchemes: [string];
+    interpolationSchemes: [string];
+    snGradSchemes: [string];
+    wallDistMethods: [string];
+    linearSolvers: [string];
+    preconditioners: [string];
+    smoothers: [string];
+    startFromOptions: [string];
+    stopAtOptions: [string];
+    writeControlOptions: [string];
+    writeFormatOptions: [string];
+    timeFormatOptions: [string];
+}
+
+table DictParamAsset {
+    key: string;
+    ofKey: string;
+    label: string;
+    kind: string;
+    dimensions: [byte];
+    defaultVal: SchemaValue;
+    hasMin: bool = false;
+    minVal: double = 0.0;
+    hasMax: bool = false;
+    maxVal: double = 0.0;
+    options: [string];
+    onlyWhen: [StringPair];
+}
+
+table FvOptionAsset {
+    id: string;
+    ofType: string;
+    label: string;
+    description: string;
+    parameters: [DictParamAsset];
+}
+
+table FunctionObjectAsset {
+    id: string;
+    ofType: string;
+    label: string;
+    description: string;
+    libs: [string];
+    parameters: [DictParamAsset];
+}
+
+table RadiationModelAsset {
+    id: string;
+    ofType: string;
+    label: string;
+    radiationEnabled: bool = false;
+    description: string;
+    parameters: [DictParamAsset];
+}
+
+table DictSchemasBundle {
+    version: uint32 = 1;
+    fvOptions: [FvOptionAsset];
+    functionObjects: [FunctionObjectAsset];
+    radiationModels: [RadiationModelAsset];
+}
+
+table GraphicsSettingsAsset {
+    backendPref: string;
+    powerPref: string;
+    presentMode: string;
+    msaaSamples: uint32 = 4;
+    renderScale: float = 1.0;
+    interactiveScaleDrop: bool = false;
+    interactiveEdgeMode: string;
+    edgeHideThreshold: uint64 = 1200000;
+    lightingMode: string;
+    maxFrameLatency: uint32 = 1;
+    paraviewPath: string;
+}
+
+table BoundaryTypesBundle {
+    entries: [StringPair];
+}
+
+table AssetsCatalogRoot {
+    colorPalettes: ColorPalettesBundle;
+    solveRules: SolveRulesBundle;
+    fields: FieldsBundle;
+    solvers: SolversBundle;
+    turbulenceModels: TurbulenceModelsBundle;
+    boundaryConditions: BoundaryConditionsBundle;
+    materials: MaterialsBundle;
+    solveCatalog: SolveCatalogBundle;
+    dictSchemas: DictSchemasBundle;
+    graphicsSettings: GraphicsSettingsAsset;
+    boundaryTypes: BoundaryTypesBundle;
+}
+
+root_type AssetsCatalogRoot;

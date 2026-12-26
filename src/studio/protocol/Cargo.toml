@@ -1,0 +1,18 @@
+[package]
+name = "freeFOAMProtocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "freeFOAMProtocol"
+path = "lib.rs"
+crate-type = ["dylib"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+xxhash-rust.workspace = true
+zstd.workspace = true
+anyhow.workspace = true
+flatbuffers.workspace = true

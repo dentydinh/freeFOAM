@@ -1,0 +1,229 @@
+# Solve Control Guide (en_US) — system/controlDict · fvSchemes · fvSolution · decomposeParDict
+
+["solve.control.startFrom"]
+title = "Start Time Directory"
+dictKey = "system/controlDict.startFrom"
+summary = "Selects whether OpenFOAM starts from startTime (0), the earliest time directory (firstTime), or resumes from the latest written time directory (latestTime)."
+hint = "Use latestTime to continue or restart an existing run without overwriting earlier results."
+
+["solve.control.stopAt"]
+title = "Stop Condition"
+dictKey = "system/controlDict.stopAt"
+summary = "Controls when the solver terminates: at endTime, immediately with write (writeNow), immediately without write (noWriteNow), or at the next scheduled write (nextWrite)."
+hint = "Standard production runs use endTime."
+
+["solve.control.endTime"]
+title = "End Time / Max Iterations"
+dictKey = "system/controlDict.endTime"
+summary = "Final simulation time in seconds for transient solvers, or maximum iteration count for steady-state SIMPLE solvers."
+hint = "For steady runs with deltaT = 1, endTime = 1000 executes up to 1000 SIMPLE iterations."
+
+["solve.control.deltaT"]
+title = "Time Step Size"
+dictKey = "system/controlDict.deltaT"
+summary = "Physical time step increment in seconds (transient) or pseudo-time step = 1 (steady-state)."
+hint = "Keep Courant number Co <= 1 for PISO/interFoam or enable adjustTimeStep."
+
+["solve.control.adjustTimeStep"]
+title = "Adaptive Time Stepping"
+dictKey = "system/controlDict.adjustTimeStep"
+summary = "Dynamically adjusts deltaT at every time step to maintain Courant number below maxCo (and maxAlphaCo for VOF)."
+hint = "Pair with writeControl = adjustableRunTime for exact output intervals."
+
+["solve.control.maxCo"]
+title = "Maximum Courant Number & Ceiling"
+dictKey = "system/controlDict.maxCo · maxAlphaCo · maxDeltaT"
+summary = "Upper Courant number limit controlling automatic time-step scaling, plus hard ceiling maxDeltaT."
+hint = "Use maxCo <= 0.8 for transient PIMPLE and maxAlphaCo <= 0.5 for interFoam VOF."
+
+["solve.control.flavor"]
+title = "OpenFOAM Distribution Flavor"
+dictKey = "constant/transportProperties vs physicalProperties"
+summary = "Selects dictionary naming conventions between OpenFOAM.com (ESI v20xx–v24xx) and OpenFOAM.org (Foundation OF10+)."
+hint = "OpenFOAM.com writes transportProperties & turbulenceProperties; OpenFOAM.org writes physicalProperties & momentumTransport."
+
+["solve.control.writeControl"]
+title = "Write Trigger Control"
+dictKey = "system/controlDict.writeControl"
+summary = "Determines when field snapshots are written to disk: every N timeSteps, every X seconds of runTime/adjustableRunTime, or by cpuTime/clockTime."
+hint = "Use timeStep for steady solvers and runTime or adjustableRunTime for transient solvers."
+
+["solve.control.writeInterval"]
+title = "Write Interval"
+dictKey = "system/controlDict.writeInterval"
+summary = "Frequency of writing time directories according to writeControl (iterations for timeStep, seconds for runTime)."
+hint = "Balance disk usage against temporal resolution."
+
+["solve.control.purgeWrite"]
+title = "Purge Old Time Directories"
+dictKey = "system/controlDict.purgeWrite"
+summary = "Keeps only the most recent N written time directories on disk (0 disables purging and retains all written times)."
+hint = "Use purgeWrite = 2–3 for steady-state cases to save disk space, or 0 for transient animations."
+
+["solve.control.writeFormat"]
+title = "Output Format & Compression"
+dictKey = "system/controlDict.writeFormat · writeCompression"
+summary = "Writes fields in human-readable ASCII or compact Binary format, with optional on-the-fly gzip compression."
+hint = "Binary is significantly faster and smaller on large meshes; ASCII is easiest to inspect manually."
+
+["solve.control.runTimeModifiable"]
+title = "Run-Time Modifiable Dictionaries"
+dictKey = "system/controlDict.runTimeModifiable"
+summary = "Allows OpenFOAM to re-read controlDict and fvSolution at every time step while running so stopAt, writeInterval, or relaxation factors can be tuned live."
+hint = "Keep ON during interactive engineering runs."
+
+["solve.control.functions"]
+title = "Function Objects"
+dictKey = "system/controlDict.functions"
+summary = "Executes post-processing utilities on the fly during the solve (forces, forceCoeffs, yPlus, probes, fieldAverage, residuals)."
+hint = "Toggle ON/OFF per object; active objects are written directly into system/controlDict."
+
+["solve.schemes.ddt"]
+title = "Time Derivative Scheme"
+dictKey = "system/fvSchemes.ddtSchemes.default"
+summary = "Discretization of d/dt terms: steadyState for steady solvers; Euler (1st-order bounded), backward (2nd-order), or CrankNicolson (2nd-order blended) for transient solvers."
+hint = "Steady solvers require steadyState; transient solvers require Euler, backward, or CrankNicolson."
+
+["solve.schemes.grad"]
+title = "Gradient Scheme"
+dictKey = "system/fvSchemes.gradSchemes.default"
+summary = "Cell-center gradient reconstruction method. cellLimited Gauss linear 1 prevents overshoots on skewed unstructured meshes."
+hint = "Use cellLimited Gauss linear 1 for robust RANS/snappyHexMesh stability or Gauss linear on clean hex grids."
+
+["solve.schemes.div"]
+title = "Convection (Divergence) Scheme"
+dictKey = "system/fvSchemes.divSchemes"
+summary = "Spatial discretization for convective fluxes div(phi, field). bounded schemes improve steady-state stability; linearUpwind / limitedLinear provide 2nd-order accuracy."
+hint = "Start with upwind if diverging, then switch to bounded Gauss linearUpwind grad(U) for production accuracy."
+
+["solve.schemes.laplacian"]
+title = "Diffusion (Laplacian) Scheme"
+dictKey = "system/fvSchemes.laplacianSchemes.default"
+summary = "Discretization of diffusion terms combining interpolation and surface-normal gradient correction."
+hint = "Use Gauss linear limited corrected 0.5 on meshes with non-orthogonality > 60 deg, or corrected on clean grids."
+
+["solve.schemes.interpolation"]
+title = "Face Interpolation Scheme"
+dictKey = "system/fvSchemes.interpolationSchemes.default"
+summary = "Cell-to-face interpolation scheme used when reconstructing face values from cell centers."
+hint = "linear (2nd-order central) is the standard choice for almost all OpenFOAM cases."
+
+["solve.schemes.snGrad"]
+title = "Surface-Normal Gradient Scheme"
+dictKey = "system/fvSchemes.snGradSchemes.default"
+summary = "Explicit non-orthogonal correction limiter for face-normal gradients matching laplacianSchemes."
+hint = "limited 0.5 balances accuracy and stability on snappyHexMesh/cfMesh boundary layers."
+
+["solve.schemes.wallDist"]
+title = "Wall Distance Method"
+dictKey = "system/fvSchemes.wallDist.method"
+summary = "Algorithm used to compute distance to nearest wall patches for kOmegaSST, SpalartAllmaras, and DES turbulence models."
+hint = "meshWave is the standard fast geometric solver."
+
+["solve.solution.solver"]
+title = "Linear Matrix Solver"
+dictKey = "system/fvSolution.solvers.<field>.solver"
+summary = "Algebraic linear solver for Ax = b: GAMG or PCG for symmetric pressure matrices (p, p_rgh, Phi); PBiCGStab or smoothSolver for asymmetric transport equations (U, k, omega, T)."
+hint = "Never assign PCG to asymmetric fields like U or k; use PBiCGStab or smoothSolver instead."
+
+["solve.solution.smoother"]
+title = "Iterative Smoother"
+dictKey = "system/fvSolution.solvers.<field>.smoother"
+summary = "Smoother kernel used inside GAMG multi-grid levels or standalone smoothSolver."
+hint = "GaussSeidel / DICGaussSeidel for GAMG pressure; symGaussSeidel for smoothSolver transport."
+
+["solve.solution.preconditioner"]
+title = "Matrix Preconditioner"
+dictKey = "system/fvSolution.solvers.<field>.preconditioner"
+summary = "Preconditioner applied before Krylov iterations: DIC/FDIC for symmetric PCG, DILU for asymmetric PBiCGStab."
+hint = "DIC for pressure (PCG) and DILU for velocity/turbulence (PBiCGStab)."
+
+["solve.solution.tolerance"]
+title = "Linear Solver Tolerances"
+dictKey = "system/fvSolution.solvers.<field>.tolerance · relTol"
+summary = "Stops linear iterations when absolute residual drops below tolerance OR relative residual drops below relTol (Final sub-iter uses relTol = 0 automatically in transient)."
+hint = "Typical steady SIMPLE: tolerance = 1e-6, relTol = 0.01 (p) or 0.1 (U, k, omega)."
+
+["solve.solution.gamg"]
+title = "GAMG Multi-Grid Parameters"
+dictKey = "system/fvSolution.solvers.<field>.nCellsInCoarsestLevel · nPostSweeps"
+summary = "Controls multi-grid agglomeration coarsest level size and post-smoothing sweeps for GAMG."
+hint = "Defaults (nCellsInCoarsestLevel = 10, nPostSweeps = 2) work reliably across 10k–50M cells."
+
+["solve.solution.nonOrtho"]
+title = "Non-Orthogonal Correctors"
+dictKey = "system/fvSolution.<ALGO>.nNonOrthogonalCorrectors"
+summary = "Repeats the pressure equation solve per iteration to correct explicit non-orthogonal flux errors on distorted cells."
+hint = "Use 0 for orthogonal hex meshes, 1–2 for meshes up to 70 deg, and 3+ above 75 deg."
+
+["solve.solution.consistent"]
+title = "SIMPLEC Consistent Formulation"
+dictKey = "system/fvSolution.SIMPLE.consistent"
+summary = "Enables the SIMPLEC pressure-velocity formulation, allowing higher under-relaxation factors and faster steady-state convergence."
+hint = "Recommended ON for steady incompressible RANS with simpleFoam."
+
+["solve.solution.pimple"]
+title = "PIMPLE / PISO Corrector Loops"
+dictKey = "system/fvSolution.PIMPLE / PISO"
+summary = "Configures outer SIMPLE-like loops (nOuterCorrectors), inner PISO pressure loops (nCorrectors), momentumPredictor, and turbOnFinalIterOnly."
+hint = "Use nOuterCorrectors = 1 for PISO mode (Co < 1), or 2–5 for large-timestep PIMPLE (Co > 1)."
+
+["solve.solution.pRef"]
+title = "Reference Pressure Cell"
+dictKey = "system/fvSolution.<ALGO>.pRefCell · pRefValue"
+summary = "Pins pressure at cell pRefCell to pRefValue in closed domains without a fixed-pressure boundary patch."
+hint = "Auto-injected when no Dirichlet pressure BC exists; turn Force pRef ON to specify manually."
+
+["solve.solution.mules"]
+title = "MULES VOF Interface Controls"
+dictKey = "system/fvSolution.solvers.alpha.water.*"
+summary = "Controls Multidimensional Universal Limiter with Explicit Solution (MULES) sub-cycles, correctors, and interface compression cAlpha for VOF multiphase flows."
+hint = "Standard sharp water-air interface: nAlphaCorr = 2, nAlphaSubCycles = 1, cAlpha = 1, MULESCorr = yes."
+
+["solve.solution.relaxation"]
+title = "Under-Relaxation Factors"
+dictKey = "system/fvSolution.relaxationFactors"
+summary = "Damps field and matrix equation updates in (0, 1] to stabilize steady-state convergence."
+hint = "Classic SIMPLE defaults: p = 0.3, U/k/omega/T = 0.7 (lower to 0.2 / 0.5 if oscillating)."
+
+["solve.solution.residualControl"]
+title = "Convergence Residual Targets"
+dictKey = "system/fvSolution.<ALGO>.residualControl"
+summary = "Stops steady SIMPLE (or exits PIMPLE outer loop) automatically once all monitored initial residuals fall below these thresholds."
+hint = "Synced 2-way with the quick Residual row in the Model Tree. Typical engineering target: 1e-4 to 1e-5."
+
+["solve.parallel.nProcs"]
+title = "MPI Subdomains (Cores)"
+dictKey = "system/decomposeParDict.numberOfSubdomains"
+summary = "Number of MPI ranks used by decomposePar, mpirun, and reconstructPar."
+hint = "Set to 1 for serial execution or match available physical CPU cores."
+
+["solve.parallel.method"]
+title = "Mesh Decomposition Method"
+dictKey = "system/decomposeParDict.method"
+summary = "Graph/geometric partitioning strategy: scotch (automatic load-balanced, no geometry input needed), hierarchical, or simple Cartesian splits."
+hint = "scotch is recommended for general 3D unstructured snappyHexMesh / cfMesh grids."
+
+["solve.parallel.divisions"]
+title = "Cartesian Decomposition Splits"
+dictKey = "system/decomposeParDict.hierarchicalCoeffs.n · simpleCoeffs.n"
+summary = "Explicit (nx ny nz) domain split counts whose product must equal MPI Cores (numberOfSubdomains)."
+hint = "Click Auto to factorize MPI Cores cleanly into balanced (nx ny nz) factors."
+
+["run.reconstruct.mode"]
+title = "Reconstruct Time Selection"
+dictKey = "reconstructPar -latestTime / -time"
+summary = "Choose whether to reconstruct only the latest converged time directory (fastest and safest on RAM/disk), all written time directories, or a custom range with step stride."
+hint = "For large cases in ParaView, opening case.foam as Decomposed Case skips reconstruction completely."
+
+["run.reconstruct.range"]
+title = "Time Range & Keep Every"
+dictKey = "reconstructPar -time 't1,t2,...'"
+summary = "Filters processor time directories between Start Time and End Time and keeps 1 out of every N written steps (Keep Every = 1 keeps all steps in range)."
+hint = "Set Keep Every = 2 or 5 on long transient runs to reduce disk usage while preserving animation frames."
+
+["run.reconstruct.newTimes"]
+title = "Skip Existing Time Directories"
+dictKey = "reconstructPar -newTimes"
+summary = "Only reconstructs processor time directories that have not already been reconstructed in the case root."
+hint = "Keep ON when resuming a restarted parallel run."

@@ -1,0 +1,109 @@
+namespace ff.engine;
+
+enum EngineRpcKind : uint8 {
+    Health = 0,
+    Config = 1,
+    MeshLoad = 2,
+    MeshSlice = 3,
+    MeshCrinkleSlice = 4,
+    MeshQuality = 5,
+    ClearCache = 6,
+    MeshUnload = 7
+}
+
+struct Vec3d {
+    x: double;
+    y: double;
+    z: double;
+}
+
+struct Vec3f {
+    x: float;
+    y: float;
+    z: float;
+}
+
+table MeshPatchStatsFb {
+    name: string;
+    patchType: string;
+    nFaces: uint64 = 0;
+    areaM2: double = 0.0;
+}
+
+table MeshLoadStatsFb {
+    loaded: bool = false;
+    decomposed: bool = false;
+    processorCount: int32 = 0;
+    numCells: uint64 = 0;
+    numPoints: uint64 = 0;
+    numFaces: uint64 = 0;
+    format: string;
+    sourcePath: string;
+    patches: [string];
+    patchDetails: [MeshPatchStatsFb];
+    bboxMin: Vec3f;
+    bboxMax: Vec3f;
+}
+
+table QualityStatsFb {
+    metric: string;
+    minVal: double = 0.0;
+    maxVal: double = 0.0;
+    avgVal: double = 0.0;
+    badCells: uint64 = 0;
+    totalCells: uint64 = 0;
+    histogram: [uint64];
+}
+
+table SectionPlaneFb {
+    origin: Vec3d;
+    normal: Vec3d;
+    flip: bool = false;
+}
+
+table EngineRpcRequest {
+    kind: EngineRpcKind = Health;
+    threads: int32 = -1;
+    idleUnloadMin: int32 = -1;
+    path: string;
+    caseType: string;
+    origin: Vec3d;
+    normal: Vec3d;
+    sliceGen: uint64 = 0;
+    lod: bool = false;
+    flip: bool = false;
+    scalar: string;
+    metric: string;
+    threshold: double = 0.0;
+    action: string;
+    planes: [SectionPlaneFb];
+}
+
+table EngineRpcResponse {
+    ok: bool = true;
+    httpStatus: uint16 = 200;
+    errorMsg: string;
+    savedPath: string;
+    skippedStale: bool = false;
+    sliceGen: uint64 = 0;
+    sliceLod: bool = false;
+    smpThreads: int32 = 0;
+    maxThreads: int32 = 0;
+    idleUnloadMin: int32 = 0;
+    vtkEnabled: bool = false;
+    vtkParallel: bool = false;
+    hasGeometry: bool = false;
+    hasMesh: bool = false;
+    meshCells: uint64 = 0;
+    numFaces: uint32 = 0;
+    numTris: uint32 = 0;
+    numEdges: uint32 = 0;
+    source: string;
+    sourceHash: string;
+    chainHash: string;
+    meshStats: MeshLoadStatsFb;
+    qualityStats: QualityStatsFb;
+    cadmBytes: [ubyte];
+}
+
+root_type EngineRpcResponse;

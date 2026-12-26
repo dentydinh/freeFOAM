@@ -1,0 +1,354 @@
+namespace ff.cad;
+
+enum CadRpcKind : ubyte {
+    Op = 0,
+    LiveOp = 1,
+    LoadCache = 2,
+    Probe = 3,
+    Import = 4
+}
+
+enum LivePhase : ubyte {
+    None = 0,
+    Update = 1,
+    Commit = 2,
+    Abort = 3
+}
+
+enum CadOpCode : ushort {
+    None = 0,
+    DeleteBody = 1,
+    RenameBody = 2,
+    CreatePrimitive = 3,
+    CreateEnclosure = 4,
+    ProjectImprint = 5,
+    MirrorBody = 6,
+    PatternBody = 7,
+    LoftProfiles = 8,
+    MoveTransform = 9,
+    PullModify = 10,
+    FillRemove = 11,
+    RemoveFacesHeal = 12,
+    UnifyNormals = 13,
+    CombineBoolean = 14,
+    SplitBody = 15,
+    SplitFaceByPlane = 16,
+    ShellBody = 17,
+    ExtractFluidVolume = 18,
+    ShareTopology = 19,
+    HealGeometry = 20,
+    CheckGeometry = 21,
+    QueryHandleFrame = 22,
+    InterferenceCheck = 23,
+    ExactMeasure = 24,
+    ExportCad = 25,
+    SketchOffset2D = 26,
+    SketchFillet2D = 27,
+    SketchTrim2D = 28,
+    SketchSectionFromBrep = 29,
+    SketchBoolean2D = 30,
+    SketchAddCurve = 31,
+    SketchClearCurves = 32,
+    SketchSolidify = 33,
+    SketchRevolve = 34,
+    SketchPipeSweep = 35,
+    StlCheck = 36,
+    StlAutoFix = 37,
+    StlSplitShells = 38,
+    StlDecimate = 39,
+    StlSmooth = 40
+}
+
+struct Vec2d {
+    x: double;
+    y: double;
+}
+
+struct Vec3d {
+    x: double;
+    y: double;
+    z: double;
+}
+
+table Polyline2d {
+    points: [Vec2d];
+}
+
+table SketchEntitySpec {
+    kind: string;
+    x0: double = 0.0;
+    y0: double = 0.0;
+    x1: double = 0.1;
+    y1: double = 0.0;
+    cx: double = 0.0;
+    cy: double = 0.0;
+    width: double = 0.2;
+    height: double = 0.2;
+    radius: double = 0.1;
+    radius1: double = 0.15;
+    radius2: double = 0.1;
+    startDeg: double = 0.0;
+    endDeg: double = 180.0;
+    sides: uint32 = 6;
+    degree: uint32 = 3;
+    closed: bool = true;
+    points: [Vec2d];
+}
+
+table ImportOpts {
+    unitMode: string;
+    scale: double = 1.0;
+    tessAngleDeg: double = 15.0;
+    featureAngleDeg: double = 35.0;
+    keepStlSolids: bool = true;
+    originMode: string;
+    importMode: string;
+    clearCache: bool = false;
+}
+
+table CadOpParams {
+    bodyId: uint32 = 0;
+    targetBodyId: uint32 = 0;
+    toolBodyId: uint32 = 0;
+    hostBodyId: uint32 = 0;
+    bodyA: uint32 = 0;
+    bodyB: uint32 = 0;
+    faceId: uint32 = 0;
+    groupId: uint32 = 1;
+    faceIds: [uint32];
+    openFaceIds: [uint32];
+    capFaceIds: [uint32];
+    edgeIds: [uint32];
+
+    origin: Vec3d;
+    hasOrigin: bool = false;
+    normal: Vec3d;
+    hasNormal: bool = false;
+    xAxis: Vec3d;
+    hasXAxis: bool = false;
+    direction: Vec3d;
+    hasDirection: bool = false;
+    translate: Vec3d;
+    hasTranslate: bool = false;
+    axisOrigin: Vec3d;
+    hasAxisOrigin: bool = false;
+    axisDir: Vec3d;
+    hasAxisDir: bool = false;
+    dims: Vec3d;
+    hasDims: bool = false;
+    padding: [double];
+    centerOffset: Vec3d;
+    hasCenterOffset: bool = false;
+    axisVec: Vec3d;
+    hasAxisVec: bool = false;
+    scaleVec: Vec3d;
+    hasScaleVec: bool = false;
+    point: Vec3d;
+    hasPoint: bool = false;
+    pickPoint: Vec3d;
+    hasPickPoint: bool = false;
+    edgeMidpoint: Vec3d;
+    hasEdgeMidpoint: bool = false;
+    edgeMidpoints: [Vec3d];
+    points: [Vec3d];
+
+    distanceM: double = 0.0;
+    hasDistanceM: bool = false;
+    angleDeg: double = 0.0;
+    hasAngleDeg: bool = false;
+    totalAngleDeg: double = 360.0;
+    radiusM: double = 0.0;
+    hasRadiusM: bool = false;
+    radius: double = 0.0;
+    hasRadius: bool = false;
+    radius1: double = 0.0;
+    radius2: double = 0.0;
+    radiusStartM: double = 0.1;
+    radiusEndM: double = 0.05;
+    pipeRadiusM: double = 0.02;
+    pitchM: double = 0.2;
+    offsetM: double = 0.0;
+    thicknessM: double = -0.005;
+    toleranceM: double = 1e-4;
+    scale: double = 1.0;
+    sizeRatio: double = 1.5;
+    heightM: double = 0.2;
+    taperDeg: double = 0.0;
+    draftDeg: double = 5.0;
+    count: uint32 = 3;
+    sides: uint32 = 6;
+    degree: uint32 = 1;
+    targetRatio: double = 0.5;
+    iterations: uint32 = 3;
+
+    kind: string;
+    mode: string;
+    extrudeType: string;
+    extractMode: string;
+    primitive: string;
+    shape: string;
+    axis: string;
+    name: string;
+    role: string;
+    path: string;
+    label: string;
+
+    clampLimit: bool = true;
+    bothSides: bool = false;
+    keepBoth: bool = false;
+    keepOriginal: bool = true;
+    keepTool: bool = false;
+    keepTargetBody: bool = false;
+    keepLongest: bool = false;
+    subtractModel: bool = true;
+    allBodies: bool = false;
+    addAsNewBody: bool = true;
+    copy: bool = false;
+    intoSolid: bool = true;
+    extendedOffset: bool = true;
+    checkSelfInt: bool = true;
+    roundCorners: bool = true;
+    expandTangentChain: bool = false;
+    fromSessionCurves: bool = false;
+    buildFace: bool = false;
+    closed: bool = false;
+
+    stlSigHex: string;
+    entities: [SketchEntitySpec];
+    profileA: [SketchEntitySpec];
+    profileB: [SketchEntitySpec];
+}
+
+table CadRpcRequest {
+    kind: CadRpcKind = Op;
+    opCode: CadOpCode = None;
+    livePhase: LivePhase = None;
+    cacheDir: string;
+    chainHash: string;
+    paths: [string];
+    importOpts: ImportOpts;
+    params: CadOpParams;
+}
+
+table BodyMeta {
+    bodyId: uint32 = 0;
+    name: string;
+    role: string;
+    isSolid: bool = false;
+    faceCount: uint32 = 0;
+    edgeCount: uint32 = 0;
+    openEdgeCount: uint32 = 0;
+    volumeM3: double = 0.0;
+    areaM2: double = 0.0;
+    firstFaceId: uint32 = 0;
+    lastFaceId: uint32 = 0;
+}
+
+table CurveMeta {
+    curveId: uint32 = 0;
+    groupId: uint32 = 1;
+    label: string;
+}
+
+table HandleFrameMeta {
+    isEdge: bool = false;
+    anchor: Vec3d;
+    normal: Vec3d;
+    bisector: Vec3d;
+    isConcave: bool = false;
+    outerAngleDeg: double = 0.0;
+    surfaceKind: string;
+    radiusM: double = 0.0;
+    tangentChainEdgeIds: [uint32];
+    tangentChainMidpoints: [Vec3d];
+}
+
+table InterferencePairMeta {
+    bodyA: uint32 = 0;
+    bodyB: uint32 = 0;
+    relationship: int32 = 0;
+    distanceM: double = 0.0;
+    overlapVolumeM3: double = 0.0;
+}
+
+table ProbeMeta {
+    format: string;
+    isStl: bool = false;
+    fileCount: uint32 = 0;
+    fileSizeBytes: uint64 = 0;
+    isAscii: bool = false;
+    isMultiSolid: bool = false;
+    watertight: bool = true;
+    triCount: uint32 = 0;
+    vertexCount: uint32 = 0;
+    openEdges: uint32 = 0;
+    nonManifoldEdges: uint32 = 0;
+    connectedShells: uint32 = 1;
+    hasBbox: bool = false;
+    bboxMin: Vec3d;
+    bboxMax: Vec3d;
+    detectedUnit: string;
+    suggestedUnit: string;
+    suggestedScale: double = 1.0;
+    solidNames: [string];
+}
+
+table CadRpcResponse {
+    ok: bool = true;
+    httpStatus: uint16 = 200;
+    errorMsg: string;
+    chainHash: string;
+    sourceHash: string;
+    note: string;
+    stlInfo: string;
+    patchNames: [string];
+
+    isSolid: bool = false;
+    faceCount: uint32 = 0;
+    edgeCount: uint32 = 0;
+    openEdgeCount: uint32 = 0;
+    solidCount: uint32 = 0;
+    voidCount: uint32 = 0;
+    volumeM3: double = 0.0;
+    areaM2: double = 0.0;
+    centroid: Vec3d;
+    bboxMin: Vec3d;
+    bboxMax: Vec3d;
+    curveCount: uint32 = 0;
+    curvesClosed: bool = false;
+    canUndo: bool = false;
+    canRedo: bool = false;
+    clampedLimit: bool = false;
+    hasClampedValue: bool = false;
+    clampedValue: double = 0.0;
+
+    interfering: bool = false;
+    overlapVolumeM3: double = 0.0;
+    interferencePairs: [InterferencePairMeta];
+    hasExactDistance: bool = false;
+    exactDistanceM: double = 0.0;
+    sectionCurveCount: uint32 = 0;
+    offsetCurveCount: uint32 = 0;
+    filletCurveCount: uint32 = 0;
+    filletedCorners: uint32 = 0;
+    boolean2dFaces: uint32 = 0;
+    createdSurfaceBodyId: uint32 = 0;
+    polylines2d: [Polyline2d];
+    intersectionPoints2d: [Vec2d];
+    topoAdded: uint32 = 0;
+    topoRemoved: uint32 = 0;
+    topoChanged: uint32 = 0;
+
+    stlOpenEdges: uint32 = 0;
+    stlNonManifoldEdges: uint32 = 0;
+    stlShellCount: uint32 = 0;
+    stlTriCount: uint32 = 0;
+
+    bodies: [BodyMeta];
+    curves: [CurveMeta];
+    handleFrame: HandleFrameMeta;
+    probe: ProbeMeta;
+    cadmBytes: [ubyte];
+}
+
+root_type CadRpcRequest;

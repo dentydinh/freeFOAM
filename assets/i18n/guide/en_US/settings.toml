@@ -1,0 +1,7 @@
+# Application Settings Guide (en_US)
+
+["settings.dialog"]
+title = "Studio Settings"
+dictKey = "freeFOAMStudio.json"
+summary = "Configure theme, mouse navigation presets, language/i18n packs, WSL2/engine servers, ParaView integration, keyboard shortcuts, and session cache."
+hint = "External TOML packs placed in assets/i18n/ are discovered automatically without rebuilding."

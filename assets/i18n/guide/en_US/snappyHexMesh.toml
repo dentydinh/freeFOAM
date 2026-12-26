@@ -1,0 +1,421 @@
+# snappyHexMesh Setup Guide (en_US)
+
+["snappy.dialog"]
+title = "snappyHexMesh Setup"
+dictKey = "system/snappyHexMeshDict"
+summary = "Octree Cartesian-to-body-fitted hex-dominant mesher. Select Flow Domain first to compute the background blockMesh grid and Region Point, then tune refinements, layers, and quality controls."
+hint = "Supports Internal Flow, External Aero Wind Tunnel, Multi-Region CHT, MRF/Porous cellZones, and Thin Baffles."
+
+["snappy.baseGrid.flowDomain"]
+title = "Flow Domain"
+dictKey = "system/blockMeshDict"
+summary = "Selects the domain topology and automatically computes Min/Max bounds, base cell size Δh, grid divisions, and Region Point from the loaded CAD bounding box."
+hint = "Internal pads CAD BBox tightly by 1.5 × Δh (avoids coplanar degeneracy without excess cells); External builds a wind-tunnel enclosure using Tunnel Margins."
+
+["snappy.baseGrid.tunnelMargins"]
+title = "Tunnel Margins"
+dictKey = "blockMeshDict (External)"
+summary = "Wind-tunnel expansion multipliers expressed in CAD characteristic span lengths for Upstream/Sides (Front), Downstream (Wake), Top, and Ground clearance."
+hint = "Typical aerodynamics: Front 2-3x, Wake 4-8x, Top 2-3x, Ground 0x for road vehicles."
+
+["snappy.baseGrid.boundsMin"]
+title = "Bounding Box (Min / Max)"
+dictKey = "blockMeshDict.vertices"
+summary = "Row 1 sets minimum corner (min x, min y, min z) and Row 2 sets maximum corner (max x, max y, max z) of the structured Cartesian background hex grid in SI meters."
+hint = "Must fully enclose the CAD surface for snappyHexMesh castellation."
+
+["snappy.baseGrid.boundsMax"]
+title = "Domain Max Corner"
+dictKey = "blockMeshDict.vertices"
+summary = "Maximum (x, y, z) corner of the structured Cartesian background hex grid in SI meters."
+hint = "Keep aspect ratio (AR) close to 1.00 for clean octree splitting."
+
+["snappy.baseGrid.deltaH"]
+title = "Base Cell Size Δh"
+dictKey = "blockMeshDict.blocks"
+summary = "Target edge length of Level-0 background hex cells in SI meters. Surface refinement level L subdivides cells to Δh / 2^L."
+hint = "Editing Δh automatically updates Grid Divisions (nx, ny, nz)."
+
+["snappy.baseGrid.divisions"]
+title = "Grid Divisions"
+dictKey = "blockMeshDict.blocks"
+summary = "Number of Level-0 background hex cells along the X, Y, and Z axes."
+hint = "Aim for near-cubic cells (AR <= 2.0) to avoid skewed snapped faces."
+
+["snappy.baseGrid.grading"]
+title = "Simple Grading"
+dictKey = "blockMeshDict.simpleGrading"
+summary = "End-to-start cell expansion ratio along X, Y, and Z in the background blockMesh."
+hint = "Use (1 1 1) for uniform isotropic Cartesian background cells."
+
+["snappy.baseGrid.locationInMesh"]
+title = "Location In Mesh"
+dictKey = "castellatedMeshControls.locationInMesh"
+summary = "3D seed coordinate inside the fluid volume to keep after castellation. Add extra regions for Multi-Region / CHT meshing (locationsInMesh)."
+hint = "Must not lie on a CAD face or edge; use Pick to select directly in the 3D viewport."
+
+["snappy.refinements.zoneRole"]
+title = "Volume Zone Role"
+dictKey = "refinementSurfaces (cellZone / faceZone)"
+summary = "Controls whether the primitive volume only refines cells, creates a cellZone (MRF rotating zone, porous media, heat source), or creates an internal faceZone (AMI interface)."
+hint = "CellZone writes cellZone + cellZoneInside inside; FaceZone writes faceType internal."
+
+["snappy.refinements.distance"]
+title = "Distance Offset"
+dictKey = "refinementRegions.levels"
+summary = "Offset distance in meters from the primitive surface within which the specified refinement level is applied when mode is set to distance."
+hint = "Use distance mode for wake shells or concentric refinement around bodies."
+
+["snappy.layers.enable"]
+title = "Boundary Layers"
+dictKey = "addLayers"
+summary = "Extrudes structured prism layers inward from wall patches to resolve viscous velocity and thermal gradients near walls."
+hint = "Disable for quick draft meshes; enable for RANS/LES wall-resolved or wall-function runs."
+
+["snappy.layers.sizingMode"]
+title = "Layer Sizing Mode"
+dictKey = "addLayersControls.relativeSizes"
+summary = "Relative scales layer thicknesses against local snapped surface cell size; Absolute [m] uses exact physical thicknesses in SI meters."
+hint = "Use Absolute [m] when targeting an exact y+ first-cell height."
+
+["snappy.layers.thicknessModel"]
+title = "Thickness Model"
+dictKey = "finalLayerThickness / firstLayerThickness"
+summary = "Final + Expansion specifies the outermost prism layer thickness for smooth transition to the hex core; First (y+) + Expansion fixes the wall-adjacent cell height directly."
+hint = "Compute target y+ height in the CFD Analytical Calculators tool."
+
+["snappy.layers.nSurfaceLayers"]
+title = "Default Surface Layers"
+dictKey = "addLayersControls.layers"
+summary = "Default number of prism boundary layers extruded on wall patches unless overridden per patch in the Refinements tab."
+hint = "Typical: 3-5 layers for wall functions (y+ ~ 30-100), 10-20 layers for y+ <= 1."
+
+["snappy.layers.expansionRatio"]
+title = "Expansion Ratio"
+dictKey = "addLayersControls.expansionRatio"
+summary = "Geometric growth factor between consecutive prism layers moving away from the wall."
+hint = "Recommended range: 1.15 to 1.30."
+
+["snappy.layers.finalThickness"]
+title = "Final Layer Thickness"
+dictKey = "addLayersControls.finalLayerThickness"
+summary = "Thickness of the outermost prism layer (layer N), computed backwards to the wall via t1 = tN / r^(N-1). In Relative mode: tN = value × Δh_local (where Δh_local = Δh_base / 2^level). In Absolute [m] mode: exact SI meters."
+hint = "Recommended relative value: 0.30 (3 layers @ 1.2x total ~0.76 × Δh_local). Avoid >= 0.50 in Relative mode when using 3+ layers."
+
+["snappy.layers.firstThickness"]
+title = "First Layer Thickness"
+dictKey = "addLayersControls.firstLayerThickness"
+summary = "Height of the wall-adjacent prism layer (layer 1), growing outward via tN = t1 × r^(N-1). In Absolute [m] mode: exact SI meters for direct y+ control. In Relative mode: multiplier of local cell size Δh_local."
+hint = "Ensure outer layer tN stays below ~0.6 × Δh_local at the finest refined patch to avoid local layer collapse."
+
+["snappy.layers.minThickness"]
+title = "Min Thickness"
+dictKey = "addLayersControls.minThickness"
+summary = "Minimum allowed total layer thickness before snappyHexMesh collapses layers locally to preserve mesh quality. Uses × Δh_local in Relative mode or SI meters in Absolute [m] mode."
+hint = "Default: 0.1 × Δh_local (Relative) or ~0.25× first layer height (Absolute [m])."
+
+["snappy.layers.featureAngle"]
+title = "Layer Feature Angle"
+dictKey = "addLayersControls.featureAngle"
+summary = "Surface angle above which layers stop extruding around sharp edges rather than folding."
+hint = "Typical: 60-130 deg. Larger values force layers around sharper corners."
+
+["snappy.layers.slipFeatureAngle"]
+title = "Slip Feature Angle"
+dictKey = "addLayersControls.slipFeatureAngle"
+summary = "Maximum angle allowing boundary layers to slide along adjacent non-layered patches such as symmetry planes or inlets."
+hint = "Default: 30 deg."
+
+["snappy.layers.nGrow"]
+title = "Grow Unlayered"
+dictKey = "addLayersControls.nGrow"
+summary = "Number of cells around unlayered regions where layer extrusion is suppressed to avoid abrupt step transitions."
+hint = "Default: 0."
+
+["snappy.layers.nBufferCellsNoExtrude"]
+title = "Buffer Cells No Extrude"
+dictKey = "addLayersControls.nBufferCellsNoExtrude"
+summary = "Creates buffer layers for gradual termination of prism layers where layer count drops to zero."
+hint = "Default: 0 (set 1-2 if sharp layer-termination skewness appears)."
+
+["snappy.layers.nLayerIter"]
+title = "Layer Iterations"
+dictKey = "addLayersControls.nLayerIter"
+summary = "Maximum overall iterations for shrinking the core mesh and extruding boundary layers."
+hint = "Default: 50."
+
+["snappy.layers.nRelaxedIter"]
+title = "Relaxed Iterations"
+dictKey = "addLayersControls.nRelaxedIter"
+summary = "Number of layer iterations after which snappyHexMesh switches to relaxed quality criteria."
+hint = "Default: 20."
+
+["snappy.layers.maxFaceThicknessRatio"]
+title = "Max Face Thickness Ratio"
+dictKey = "addLayersControls.maxFaceThicknessRatio"
+summary = "Stops layer growth on highly warped faces where layer thickness exceeds this ratio of face width."
+hint = "Default: 0.5."
+
+["snappy.layers.maxMedialRatio"]
+title = "Max Thickness To Medial Ratio"
+dictKey = "addLayersControls.maxThicknessToMedialRatio"
+summary = "Reduces layer thickness in narrow gaps when thickness exceeds this fraction of the local medial-axis gap distance."
+hint = "Default: 0.3."
+
+["snappy.layers.minMedialAngle"]
+title = "Min Medial Axis Angle"
+dictKey = "addLayersControls.minMedialAxisAngle"
+summary = "Angle threshold used to identify medial axis points inside thin channels and gaps."
+hint = "Default: 90 deg."
+
+["snappy.layers.nSmoothSurfaceNormals"]
+title = "Smooth Surface Normals"
+dictKey = "addLayersControls.nSmoothSurfaceNormals"
+summary = "Smoothing passes applied to patch surface normals before extruding layers."
+hint = "Default: 1."
+
+["snappy.layers.nSmoothNormals"]
+title = "Smooth Mesh Normals"
+dictKey = "addLayersControls.nSmoothNormals"
+summary = "Smoothing passes applied to interior mesh displacement vectors during layer addition."
+hint = "Default: 3."
+
+["snappy.layers.nSmoothThickness"]
+title = "Smooth Thickness"
+dictKey = "addLayersControls.nSmoothThickness"
+summary = "Smoothing passes applied to layer thickness distribution across adjacent surface faces."
+hint = "Default: 10."
+
+["snappy.adv.castellated"]
+title = "Castellated Mesh"
+dictKey = "castellatedMesh"
+summary = "Enables Stage 1: octree cell splitting against CAD surfaces, feature edges, and refinement regions, followed by region removal."
+hint = "Must be enabled for full mesh generation."
+
+["snappy.adv.snap"]
+title = "Enable Snapping"
+dictKey = "snap"
+summary = "Enables Stage 2: projects castellated stair-step faces onto the true CAD surface and feature edges."
+hint = "Disable only when inspecting raw octree castellation."
+
+["snappy.adv.extractFeatures"]
+title = "Extract Features"
+dictKey = "system/surfaceFeatureExtractDict"
+summary = "Runs surfaceFeatureExtract before snappyHexMesh to generate .eMesh sharp edge curves for crisp feature snapping."
+hint = "Recommended ON for sharp mechanical/aerodynamic edges."
+
+["snappy.adv.featureAngle"]
+title = "Included Angle"
+dictKey = "surfaceFeatureExtractDict.includedAngle"
+summary = "Interior angle threshold between adjacent triangles written directly to surfaceFeatureExtractDict / surfaceFeaturesDict. Edges sharper than this angle are extracted into .eMesh."
+hint = "Default: 150 deg (captures any turn sharper than 30 deg, including all 90 deg corners)."
+
+["snappy.adv.maxLocalCells"]
+title = "Max Local Cells"
+dictKey = "castellatedMeshControls.maxLocalCells"
+summary = "Hard upper bound on cells per MPI processor during refinement."
+hint = "Default: 2,000,000."
+
+["snappy.adv.maxGlobalCells"]
+title = "Max Global Cells"
+dictKey = "castellatedMeshControls.maxGlobalCells"
+summary = "Total global cell limit across all processors before region removal."
+hint = "Default: 4,000,000. Raise for large high-resolution meshes."
+
+["snappy.adv.minRefinementCells"]
+title = "Min Refinement Cells"
+dictKey = "castellatedMeshControls.minRefinementCells"
+summary = "Stops surface refinement early if fewer than this many cells are selected for splitting."
+hint = "Default: 10."
+
+["snappy.adv.cellsBetweenLevels"]
+title = "Cells Between Levels"
+dictKey = "castellatedMeshControls.nCellsBetweenLevels"
+summary = "Minimum buffer cell count maintained between adjacent octree refinement levels."
+hint = "Default: 2-3 for smooth size transition."
+
+["snappy.adv.resolveFeatureAngle"]
+title = "Resolve Feature Angle"
+dictKey = "castellatedMeshControls.resolveFeatureAngle"
+summary = "Applies max surface refinement level where surface normal curvature exceeds this angle."
+hint = "Default: 30 deg."
+
+["snappy.adv.maxLoadUnbalance"]
+title = "Max Load Unbalance"
+dictKey = "castellatedMeshControls.maxLoadUnbalance"
+summary = "Allows MPI dynamic load rebalancing when processor imbalance exceeds this fraction (0 disables rebalancing)."
+hint = "Default: 0.10."
+
+["snappy.adv.freeStandingZoneFaces"]
+title = "Free-Standing Zone Faces"
+dictKey = "castellatedMeshControls.allowFreeStandingZoneFaces"
+summary = "Allows zone faces (baffles, AMI interfaces) to exist independently of closed cellZones."
+hint = "Keep ON for thin walls, heat-exchanger baffles, and cyclicAMI."
+
+["snappy.adv.nSmoothPatch"]
+title = "Smooth Patch Iterations"
+dictKey = "snapControls.nSmoothPatch"
+summary = "Patch smoothing iterations before projecting vertices onto the CAD surface."
+hint = "Default: 3."
+
+["snappy.adv.snapTolerance"]
+title = "Snap Tolerance"
+dictKey = "snapControls.tolerance"
+summary = "Relative search distance (multiple of local edge length) used to attract vertices to the CAD surface."
+hint = "Default: 2.0."
+
+["snappy.adv.nSolveIter"]
+title = "Solve Iterations"
+dictKey = "snapControls.nSolveIter"
+summary = "Mesh displacement smoothing solver iterations during snapping."
+hint = "Default: 30."
+
+["snappy.adv.nRelaxIter"]
+title = "Relax Iterations"
+dictKey = "snapControls.nRelaxIter"
+summary = "Maximum snapping relaxation iterations to resolve mesh quality errors."
+hint = "Default: 5."
+
+["snappy.adv.nFeatureSnapIter"]
+title = "Feature Snap Iterations"
+dictKey = "snapControls.nFeatureSnapIter"
+summary = "Iterations dedicated to snapping vertices directly onto sharp CAD feature edges."
+hint = "Default: 10."
+
+["snappy.adv.explicitFeatureSnap"]
+title = "Explicit Feature Snap"
+dictKey = "snapControls.explicitFeatureSnap"
+summary = "Snaps mesh edges directly onto extracted .eMesh curves from surfaceFeatureExtract."
+hint = "Recommended ON for sharp CAD edges."
+
+["snappy.adv.implicitFeatureSnap"]
+title = "Implicit Feature Snap"
+dictKey = "snapControls.implicitFeatureSnap"
+summary = "Detects ridges implicitly from CAD surface intersections without requiring .eMesh files."
+hint = "Useful when .eMesh extraction is disabled or noisy."
+
+["snappy.adv.multiRegionSnap"]
+title = "Multi-Region Feature Snap"
+dictKey = "snapControls.multiRegionFeatureSnap"
+summary = "Detects and snaps shared feature lines between multiple CAD solids/regions (CHT & MRF interfaces)."
+hint = "Auto-enabled when adding extra regions in Base Grid."
+
+["snappy.adv.maxNonOrtho"]
+title = "Max Non-Orthogonality"
+dictKey = "meshQualityControls.maxNonOrtho"
+summary = "Maximum allowed angle (degrees) between face normal and cell-center-to-cell-center vector."
+hint = "Default: 65 deg. Lower values yield higher accuracy for diffusive fluxes."
+
+["snappy.adv.relaxedMaxNonOrtho"]
+title = "Relaxed Max Non-Ortho"
+dictKey = "meshQualityControls.relaxed.maxNonOrtho"
+summary = "Relaxed non-orthogonality cap allowed during final layer-relaxation iterations."
+hint = "Default: 75 deg."
+
+["snappy.adv.maxBoundarySkewness"]
+title = "Max Boundary Skewness"
+dictKey = "meshQualityControls.maxBoundarySkewness"
+summary = "Upper skewness limit for boundary faces during snapping and layer addition."
+hint = "Default: 20."
+
+["snappy.adv.maxInternalSkewness"]
+title = "Max Internal Skewness"
+dictKey = "meshQualityControls.maxInternalSkewness"
+summary = "Upper skewness limit for internal faces."
+hint = "Default: 4."
+
+["snappy.adv.minVol"]
+title = "Min Cell Volume"
+dictKey = "meshQualityControls.minVol"
+summary = "Minimum allowed cell volume in cubic meters; prevents collapsed or inverted cells."
+hint = "Default: 1e-13 m³."
+
+["snappy.adv.minFaceWeight"]
+title = "Min Face Weight"
+dictKey = "meshQualityControls.minFaceWeight"
+summary = "Minimum interpolation weight (0..0.5) between neighboring cell centers across shared faces."
+hint = "Default: 0.05."
+
+["snappy.adv.decompMethod"]
+title = "Decompose Method"
+dictKey = "system/decomposeParDict"
+summary = "Domain decomposition strategy used when MPI cores > 1."
+hint = "scotch balances arbitrary 3D geometries automatically with minimal processor interface area."
+
+["snappy.baseGrid.autoSplitRegions"]
+title = "Auto-Split CHT Regions"
+dictKey = "splitMeshRegions -cellZones -overwrite"
+summary = "Automatically splits multi-region cellZones generated by locationsInMesh into separate region meshes (fluid, solid_1, ...) ready for chtMultiRegionFoam."
+hint = "Enable for Conjugate Heat Transfer (CHT); disable if you only want cellZones in one mesh."
+
+["snappy.refinements.gapMode"]
+title = "Narrow-Gap Proximity Mode"
+dictKey = "refinementRegions.gapMode"
+summary = "Automatically detects tight passages or thin fins and adds refinement levels to prevent walls from bridging or layers from collapsing."
+hint = "Use Inside for narrow internal channels, Outside for closely spaced external bodies, or Mixed for both."
+
+["snappy.refinements.gapCells"]
+title = "Min Cells in Gap"
+dictKey = "refinementRegions.gapLevel"
+summary = "Target minimum number of hex cells spanning across any detected narrow gap."
+hint = "Recommended: 3 to 5 cells across narrow channels."
+
+["snappy.refinements.gapMaxLevel"]
+title = "Max Gap Refinement Level"
+dictKey = "refinementRegions.gapLevel"
+summary = "Upper cap on octree refinement level inside detected gaps to avoid runaway cell counts."
+hint = "Set 1-2 levels above your surface refinement level."
+
+["snappy.adv.extrudeMode"]
+title = "2D / Axisymmetric Extrusion"
+dictKey = "system/extrudeMeshDict"
+summary = "Post-processes a 3D snappyHexMesh slice into a single-cell-thick 2D Planar (empty) or Axisymmetric (wedge) mesh using extrudeMesh."
+hint = "Leave as None (3D Mesh) for standard 3D CFD simulations."
+
+["snappy.adv.extrudeSource"]
+title = "Source Patch"
+dictKey = "extrudeMeshDict.sourcePatches"
+summary = "Name of the flat 2D boundary patch on the snapped mesh to extrude from."
+hint = "Typical: zMin or front."
+
+["snappy.adv.extrudeExposed"]
+title = "Exposed Patch"
+dictKey = "extrudeMeshDict.exposedPatchName"
+summary = "Name assigned to the opposite boundary patch created by extrudeMesh (both source and exposed patches are set to empty or wedge)."
+hint = "Typical: zMax or back."
+
+["snappy.adv.extrudeThickness"]
+title = "Extrude Thickness"
+dictKey = "linearNormalCoeffs.thickness"
+summary = "Single-cell layer thickness in SI meters for 2D planar extrusion."
+hint = "Default: 0.01 m (value does not affect 2D solution)."
+
+["snappy.adv.extrudeWedgeAngle"]
+title = "Wedge Angle"
+dictKey = "wedgeCoeffs.angle"
+summary = "Total rotational sector angle in degrees split symmetrically across the symmetry plane."
+hint = "OpenFOAM standard: 5 deg (must be <= 5 deg for accurate axisymmetric wedge BCs)."
+
+["snappy.adv.extrudeAxisPt"]
+title = "Axis Point"
+dictKey = "wedgeCoeffs.axisPt"
+summary = "Any 3D point lying on the axis of rotational symmetry."
+hint = "Default: (0 0 0)."
+
+["snappy.adv.extrudeAxisDir"]
+title = "Axis Direction"
+dictKey = "wedgeCoeffs.axis"
+summary = "Direction vector defining the axis of rotational symmetry."
+hint = "Typical: (1 0 0) for X-axis pipes or (0 0 1) for Z-axis cones."
+
+["snappy.adv.featureEdgeLevel"]
+title = "Feature Edge Level (.eMesh)"
+dictKey = "castellatedMeshControls.features.level"
+summary = "Octree refinement level along extracted .eMesh sharp feature edges. Set 0 (Auto) to match the maximum patch refinement level in the Refinements table, or enter an explicit integer level."
+hint = "Matching feature level to adjacent circular inlet/wall levels eliminates octree step transitions along boundary rims."
+
+["snappy.adv.relaxedBoundarySkewness"]
+title = "Relaxed Boundary Skewness"
+dictKey = "meshQualityControls.relaxed.maxBoundarySkewness"
+summary = "Boundary skewness threshold allowed during addLayers relaxed iterations so borderline faces keep prism layers instead of collapsing to 0 layers."
+hint = "Default: 8.0 (only active when greater than Max Boundary Skewness)."

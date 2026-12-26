@@ -1,0 +1,27 @@
+# ==============================================================================
+# freeFOAM CFD Optimized WSL2 Configuration
+# ==============================================================================
+# This configuration is dynamically linked to %USERPROFILE%\.wslconfig
+# Modify this file to adjust hardware resources allocated to the WSL2 OpenFOAM environment.
+# After editing, apply changes by restarting WSL: wsl --shutdown
+# ==============================================================================
+
+[wsl2]
+# RAM Allocation:
+# Leave commented out to let WSL automatically adapt to 50% of host physical RAM
+# (e.g. ~8GB on 16GB PC, 32GB on 64GB PC, 64GB on 128GB Dual Xeon workstation).
+# Uncomment and set a specific value if you want to allocate more (e.g. 75-80% host RAM):
+# memory=12GB
+
+# High-capacity virtual memory (swap) on SSD to prevent OOM-killer during large meshing/solving:
+swap=32GB
+
+# CPU Processors / Cores Allocation:
+# Leave commented out to use all available logical processors by default.
+# NOTE for CFD on Dual Xeon / Multi-core:
+# Setting 'processors' to the number of PHYSICAL CORES (e.g. 40 instead of 80 threads)
+# is strongly recommended to avoid Hyper-Threading cache/bus contention in OpenFOAM MPI.
+# processors=40
+
+# Allow network port forwarding between WSL and Windows localhost
+localhostForwarding=true

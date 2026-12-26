@@ -1,0 +1,331 @@
+namespace ff.compute;
+
+enum ComputeRpcKind : uint8 {
+    Health = 0,
+    WslDistros = 1,
+    WslSolvers = 2,
+    JobRun = 3,
+    JobStop = 4,
+    CaseCreate = 5,
+    CaseList = 6,
+    CaseTutorials = 7,
+    CaseTree = 8,
+    CaseReadFile = 9,
+    CaseWriteFile = 10,
+    CaseSnapshot = 11,
+    CasePatch = 12,
+    CaseMesher = 13,
+    CaseValidate = 14,
+    ListActiveProcesses = 15,
+    KillProcessGroup = 16,
+    WatchCaseResiduals = 17,
+    CaseMonitors = 18,
+    CaseFileOp = 19
+}
+
+table KeyValueFb {
+    key: string;
+    value: string;
+}
+
+table OpenFoamInstallFb {
+    id: string;
+    label: string;
+    bashrc: string;
+    flavor: string;
+}
+
+table OpenFoamCapabilitiesFb {
+    lduSolvers: [string];
+    preconditioners: [string];
+    smoothers: [string];
+    ddtSchemes: [string];
+    gradSchemes: [string];
+    snGradSchemes: [string];
+    wallDistMethods: [string];
+    decompMethods: [string];
+}
+
+table RemoteCaseSummaryFb {
+    name: string;
+    path: string;
+    hasControlDict: bool = false;
+    hasPolyMesh: bool = false;
+}
+
+table RemoteCaseEntryFb {
+    relPath: string;
+    isDir: bool = false;
+    sizeBytes: uint64 = 0;
+}
+
+table CaseDictEditFb {
+    relPath: string;
+    keyPath: [string];
+    value: string;
+    isRegexOverride: bool = false;
+    patchName: string;
+    bcType: string;
+    extraParams: [KeyValueFb];
+}
+
+table CasePatchFieldBcFb {
+    patchName: string;
+    bcType: string;
+    matchedKey: string;
+    isNonUniform: bool = false;
+    nonUniformCount: uint64 = 0;
+    params: [KeyValueFb];
+}
+
+table CaseFieldEntryFb {
+    name: string;
+    fieldClass: string;
+    dimensions: string;
+    internalFieldRaw: string;
+    isNonUniform: bool = false;
+    nonUniformCount: uint64 = 0;
+    patchBcs: [CasePatchFieldBcFb];
+}
+
+table CaseMeshPatchFb {
+    name: string;
+    patchType: string;
+    nFaces: uint64 = 0;
+}
+
+table CaseSnapshotFb {
+    solverId: string;
+    turbulenceId: string;
+    materialId: string;
+    operatingTempK: double = 293.15;
+    hasOperatingTemp: bool = false;
+    gravity: [double];
+    nProcs: uint32 = 1;
+    endTime: double = 1000.0;
+    deltaT: double = 1.0;
+    writeInterval: double = 100.0;
+    startFrom: string;
+    startTime: double = 0.0;
+    stopAt: string;
+    writeControl: string;
+    writeFormat: string;
+    writePrecision: uint32 = 6;
+    writeCompression: bool = false;
+    timeFormat: string;
+    hasPolymesh: bool = false;
+    decomposed: bool = false;
+    processorCount: uint32 = 0;
+    nCells: uint64 = 0;
+    nFaces: uint64 = 0;
+    nInternalFaces: uint64 = 0;
+    nPoints: uint64 = 0;
+    patches: [CaseMeshPatchFb];
+    fields: [CaseFieldEntryFb];
+    systemEntries: [KeyValueFb];
+    constantEntries: [KeyValueFb];
+    notes: [string];
+    dictsHash: uint64 = 0;
+    polyMeshHash: uint64 = 0;
+    stlFiles: [string];
+}
+
+table CaseCreateSpecFb {
+    caseName: string;
+    parentDir: string;
+    mode: string;
+    tutorialRelPath: string;
+    solverId: string;
+    turbulenceId: string;
+    materialId: string;
+    nProcs: uint32 = 1;
+    decomposeMethod: string;
+    decomposeDivisions: [uint32];
+    endTime: double = 1000.0;
+    deltaT: double = 1.0;
+    writeInterval: double = 100.0;
+    operatingTempK: double = 293.15;
+    gravity: [double];
+    patchSpecs: [CasePatchFieldBcFb];
+}
+
+table CaseMesherSpecFb {
+    mesherKind: string;
+    bboxMin: [double];
+    bboxMax: [double];
+    cellSize: double = 0.05;
+    nProcs: uint32 = 1;
+    decomposeMethod: string;
+    decomposeDivisions: [uint32];
+    stlNames: [string];
+    locationInMesh: [double];
+    nSurfaceLayers: uint32 = 3;
+    extraEntries: [KeyValueFb];
+}
+
+table ValidationIssueFb {
+    severity: string;
+    code: string;
+    title: string;
+    detail: string;
+    fileRel: string;
+}
+
+
+table ActiveProcessRankFb {
+    pid: uint32 = 0;
+    rankIdx: uint32 = 0;
+    cpuPct: double = 0.0;
+    ramMb: double = 0.0;
+}
+
+table ActiveProcessFb {
+    pid: uint32 = 0;
+    pgid: uint32 = 0;
+    source: string;
+    name: string;
+    command: string;
+    cpuPct: double = 0.0;
+    ramMb: double = 0.0;
+    elapsed: string;
+    ranks: uint32 = 1;
+    childRanks: [ActiveProcessRankFb];
+}
+
+table ResidualEntryFb {
+    field: string;
+    initial: double = 0.0;
+    finalVal: double = 0.0;
+}
+
+table CaseMonitorSeriesFb {
+    name: string;
+    times: [double];
+    values: [double];
+}
+
+table CaseMonitorEntryFb {
+    name: string;
+    series: [CaseMonitorSeriesFb];
+}
+
+table ComputeRpcRequest {
+    kind: ComputeRpcKind = Health;
+    distro: string;
+    sshTarget: string;
+    bashrc: string;
+    command: string;
+    caseDir: string;
+    useWsl: bool = false;
+    hasUseWsl: bool = false;
+    root: string;
+    relPath: string;
+    destRelPath: string;
+    fileOpKind: string;
+    content: string;
+    payloadBytes: [ubyte];
+    edits: [CaseDictEditFb];
+    createSpec: CaseCreateSpecFb;
+    mesherSpec: CaseMesherSpecFb;
+    targetPgid: uint32 = 0;
+    forceKill: bool = false;
+    anchorToEnd: bool = false;
+}
+
+table ComputeRpcResponse {
+    ok: bool = true;
+    httpStatus: uint16 = 200;
+    errorMsg: string;
+    wslAvailable: bool = false;
+    activePtys: uint64 = 0;
+    jobRunning: bool = false;
+    jobPid: uint32 = 0;
+    jobStopped: bool = false;
+    caseDir: string;
+    root: string;
+    relPath: string;
+    content: string;
+    material: string;
+    nu: double = 0.0;
+    bytesWritten: uint64 = 0;
+    filesUnpacked: uint64 = 0;
+    lfOnly: bool = false;
+    distros: [string];
+    solvers: [string];
+    filesWritten: [string];
+    tutorials: [string];
+    payloadBytes: [ubyte];
+    installs: [OpenFoamInstallFb];
+    capabilities: OpenFoamCapabilitiesFb;
+    cases: [RemoteCaseSummaryFb];
+    treeEntries: [RemoteCaseEntryFb];
+    snapshot: CaseSnapshotFb;
+    issues: [ValidationIssueFb];
+    validatedRaw: string;
+    processes: [ActiveProcessFb];
+    totalHostRamMb: double = 0.0;
+    totalWslRamMb: double = 0.0;
+    totalWslCpuPct: double = 0.0;
+    monitors: [CaseMonitorEntryFb];
+}
+
+enum PtyClientKind : uint8 {
+    Input = 0,
+    Line = 1,
+    Resize = 2,
+    CtrlC = 3
+}
+
+table PtyClientWireFb {
+    kind: PtyClientKind = Input;
+    data: string;
+    command: string;
+    cols: uint16 = 120;
+    rows: uint16 = 32;
+}
+
+enum PtyServerKind : uint8 {
+    Data = 0,
+    Ready = 1,
+    Exit = 2
+}
+
+table PtyServerWireFb {
+    kind: PtyServerKind = Data;
+    bytes: [ubyte];
+    distro: string;
+    message: string;
+}
+
+enum TelemetryKind : uint8 {
+    Started = 0,
+    Log = 1,
+    Sample = 2,
+    Finished = 3,
+    CheckMesh = 4
+}
+
+table TelemetryWireFb {
+    kind: TelemetryKind = Log;
+    command: string;
+    pid: uint32 = 0;
+    line: string;
+    exitCode: int32 = 0;
+    cancelled: bool = false;
+    iteration: double = 0.0;
+    p: double = 0.0;
+    ux: double = 0.0;
+    uy: double = 0.0;
+    uz: double = 0.0;
+    k: double = 0.0;
+    omega: double = 0.0;
+    energy: double = 0.0;
+    residuals: [ResidualEntryFb];
+    checkOk: bool = false;
+    checkFailed: uint32 = 0;
+    maxNonOrtho: double = 0.0;
+    maxSkewness: double = 0.0;
+    maxAspectRatio: double = 0.0;
+}
+
+root_type ComputeRpcResponse;

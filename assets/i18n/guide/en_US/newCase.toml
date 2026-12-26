@@ -1,0 +1,7 @@
+# New Case Wizard Guide (en_US)
+
+["wizard.dialog"]
+title = "New OpenFOAM Case"
+dictKey = "0/ · constant/ · system/"
+summary = "Creates a clean, solver-ready OpenFOAM case directory with consistent 0/, constant/, and system/ dictionaries matched to your selected flow physics."
+hint = "Use Physics-Guided mode to auto-select the recommended solver, turbulence model, and numerical schemes."

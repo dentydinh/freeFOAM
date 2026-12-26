@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+|             *             | freeFOAM: The OpenFOAM GUI by Denty DINH        |
+|            ***            | Version:  All OpenFOAM Versions (v18xx - of10+) |
+|      ***************      | License:  Unlimited (Mesh fine without crying)  |
+|        ***********        | Notice:   No 4-core cap. No 512k cell paywall.  |
+|         *********         | Motto:    "Your RAM is the only mesh limit"     |
+|        ***     ***        | Contact:  denty.dinh@gmail.com                  |
+|       *           *       |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      transportProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+phases (water air);
+
+water
+{
+    transportModel  Newtonian;
+    nu              [0 2 -1 0 0 0 0] 1.004000e-6;
+    rho             [1 -3 0 0 0 0 0] 998.2;
+}
+
+air
+{
+    transportModel  Newtonian;
+    nu              [0 2 -1 0 0 0 0] 1.511000e-5;
+    rho             [1 -3 0 0 0 0 0] 1.204;
+}
+
+sigma           0.07;
+
+// ************************************************************************* //
