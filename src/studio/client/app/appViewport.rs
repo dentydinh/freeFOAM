@@ -324,6 +324,65 @@ impl eframe::App for FreeFoamApp {
             self.appliedStyleKey = Some(styleKey);
         }
 
+        if let Some(started) = self.splashStartedAt {
+            let elapsed = started.elapsed().as_secs_f32();
+            let progress = (elapsed / 5.0_f32).clamp(0.0, 1.0);
+            let statusText = if elapsed < 0.9 {
+                "Initializing wgpu 30 GPU pipeline..."
+            } else if !self.servers.cadConnected {
+                "Starting freeFOAMEngine (NVIDIA SMLib v1.0.2 & VTK 9.4)..."
+            } else if !self.servers.computeConnected {
+                "Starting WSL2 OpenFOAM v2412 compute bridge..."
+            } else if !self.ofInstallsProbed && elapsed < 4.3 {
+                "Probing OpenFOAM solvers & WSL2 environment..."
+            } else if elapsed < 4.7 {
+                "Preparing 3D viewport & UI workspace..."
+            } else {
+                "Workspace ready — launching freeFOAM Studio"
+            };
+            let gpuName = if self.gpuDiag.activeName.is_empty() {
+                "wgpu 30"
+            } else {
+                self.gpuDiag.activeName.as_str()
+            };
+            let splashInfo = uiKit::StartupSplashInfo {
+                version: concat!("v", env!("CARGO_PKG_VERSION")),
+                gpuName,
+                cadReady: self.servers.cadConnected,
+                computeReady: self.servers.computeConnected,
+                progress,
+                statusText,
+            };
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    uiKit::startupSplashPanel(ui, tokens, &splashInfo);
+                });
+            if elapsed >= 5.0 {
+                self.splashStartedAt = None;
+                let monitorSize = ctx.input(|i| i.viewport().monitor_size);
+                let (targetW, targetH) = if let Some(ms) = monitorSize {
+                    (
+                        1440.0_f32.min((ms.x - 40.0).max(960.0)),
+                        900.0_f32.min((ms.y - 60.0).max(600.0)),
+                    )
+                } else {
+                    (1440.0, 900.0)
+                };
+                ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
+                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::vec2(960.0, 600.0)));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(targetW, targetH)));
+                if let Some(ms) = monitorSize {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                        ((ms.x - targetW) * 0.5).max(0.0),
+                        ((ms.y - targetH) * 0.5).max(0.0),
+                    )));
+                }
+            }
+            ctx.request_repaint();
+            return;
+        }
+
         let mut paletteDirty = false;
 
         let (pickedOpt, boxPickedOpt) = self
@@ -5997,58 +6056,6 @@ impl eframe::App for FreeFoamApp {
             }
         }
         self.popupBringToFront = None;
-        if let Some(started) = self.splashStartedAt {
-            let elapsed = started.elapsed().as_secs_f32();
-            let (progress, statusText) = if elapsed < 0.25 {
-                (0.22, "Initializing wgpu 30 GPU pipeline...")
-            } else if !self.servers.cadConnected && elapsed < 2.2 {
-                (0.55, "Starting freeFOAMEngine (NVIDIA SMLib v1.0.2 & VTK 9.4)...")
-            } else if self.servers.cadConnected && !self.servers.computeConnected && elapsed < 2.2 {
-                (0.84, "Connecting WSL2 OpenFOAM v2412 compute bridge...")
-            } else {
-                (1.0, "Workspace ready — launching freeFOAM Studio")
-            };
-            let escDismiss = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-            if self.splashFadeStartedAt.is_none()
-                && ((self.servers.cadConnected && elapsed >= 0.85) || elapsed >= 2.4 || escDismiss)
-            {
-                self.splashFadeStartedAt = Some(Instant::now());
-            }
-            let opacity = if let Some(fadeStart) = self.splashFadeStartedAt {
-                let fadeT = (fadeStart.elapsed().as_secs_f32() / 0.28).clamp(0.0, 1.0);
-                if fadeT >= 1.0 {
-                    self.splashStartedAt = None;
-                    self.splashFadeStartedAt = None;
-                    0.0
-                } else {
-                    1.0 - fadeT
-                }
-            } else {
-                1.0
-            };
-            if self.splashStartedAt.is_some() {
-                let gpuName = if self.gpuDiag.activeName.is_empty() {
-                    "wgpu 30"
-                } else {
-                    self.gpuDiag.activeName.as_str()
-                };
-                let info = uiKit::StartupSplashInfo {
-                    version: concat!("v", env!("CARGO_PKG_VERSION")),
-                    gpuName,
-                    cadReady: self.servers.cadConnected,
-                    computeReady: self.servers.computeConnected,
-                    progress,
-                    statusText,
-                    opacity,
-                };
-                if uiKit::startupSplashOverlay(&ctx, tokens, &info)
-                    && self.splashFadeStartedAt.is_none()
-                {
-                    self.splashFadeStartedAt = Some(Instant::now());
-                }
-                ctx.request_repaint();
-            }
-        }
         self.tickUiAudit(&ctx);
     }
 }

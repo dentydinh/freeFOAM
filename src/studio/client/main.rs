@@ -67,17 +67,28 @@ fn main() -> eframe::Result<()> {
         }));
     }
 
+    let isAudit = std::env::var_os("FREEFOAM_UI_AUDIT_DIR").is_some();
     let mut viewportBuilder = egui::ViewportBuilder::default()
         .with_title("freeFOAM Studio")
-        .with_inner_size([1440.0, 900.0])
-        .with_min_inner_size([960.0, 600.0])
         .with_decorations(false);
+    viewportBuilder = if isAudit {
+        viewportBuilder
+            .with_inner_size([1440.0, 900.0])
+            .with_min_inner_size([960.0, 600.0])
+    } else {
+        viewportBuilder
+            .with_inner_size([580.0, 340.0])
+            .with_min_inner_size([580.0, 340.0])
+            .with_resizable(false)
+    };
     if let Some(iconData) = loadWindowIcon() {
         viewportBuilder = viewportBuilder.with_icon(iconData);
     }
 
     let options = eframe::NativeOptions {
         viewport: viewportBuilder,
+        centered: true,
+        persist_window: false,
         depth_buffer: 0,
         stencil_buffer: 0,
         multisampling: 1,

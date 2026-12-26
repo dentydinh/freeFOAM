@@ -337,7 +337,6 @@ pub struct FreeFoamApp {
     pendingFacePickPoint: Option<(u32, [f64; 3])>,
     errorToastUntil: Option<Instant>,
     splashStartedAt: Option<Instant>,
-    splashFadeStartedAt: Option<Instant>,
     renameGroupModal: Option<(u32, String)>,
     renameBodyModal: Option<(u32, String)>,
     mergeGroupsModal: Option<(Vec<u32>, String, String)>,
@@ -570,7 +569,6 @@ impl FreeFoamApp {
             } else {
                 Some(Instant::now())
             },
-            splashFadeStartedAt: None,
             renameGroupModal: None,
             renameBodyModal: None,
             mergeGroupsModal: None,
