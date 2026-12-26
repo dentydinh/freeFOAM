@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-freeFOAM Studio incorporates or dynamically links against the following third-party software components:
+**freeFOAM Studio** is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. It incorporates or dynamically links against the following third-party software components, which remain under their respective upstream licenses:
 
 | Component | Version | License | Linkage / Usage |
 |---|---|---|---|

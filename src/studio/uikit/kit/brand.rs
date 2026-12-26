@@ -261,7 +261,7 @@ pub fn startupSplashPanel(ui: &mut Ui, tokens: Tokens, info: &StartupSplashInfo<
             );
         }
         ui.label(
-            RichText::new("Apache-2.0 · VTK 9.4 · OCCT 7.8 · FlatBuffers")
+            RichText::new("GPL-3.0 · VTK 9.4 · OCCT 7.8 · FlatBuffers")
                 .font(FontId::proportional((m.fontSz * 0.85).round().max(9.0)))
                 .color(tokens.textMuted),
         );
