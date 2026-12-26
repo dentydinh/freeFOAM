@@ -2,6 +2,18 @@
 
 Direct 3D CAD and OpenFOAM CFD workstation built with a modular Rust desktop host (`eframe` / `egui 0.38` / `wgpu 30`) and a native C++20 geometry/compute daemon backed by NVIDIA SMLib v1.0.2, OpenCASCADE 7.8.1, VTK 9.4.2, and WSL2 OpenFOAM v2412.
 
+> **Download**: Pre-built Windows x64 binaries are available on [GitHub Releases](https://github.com/dentydinh/freeFOAM/releases/tag/v0.1.0). See [ROADMAP.md](ROADMAP.md) for completed milestones and upcoming features.
+
+## Screenshots
+
+| 2D Sketching, OSNAP & Live Dimensions | 3D Geometry Tools & Floating HUDs |
+| :---: | :---: |
+| ![2D Sketching and OSNAP](docs/images/cad-sketch-osnap.png) | ![3D Pull Workspace](docs/images/cad-pull-workspace.png) |
+
+| `snappyHexMesh` Refinements & Gap Control | Light Theme & Case Browser Flyout |
+| :---: | :---: |
+| ![snappyHexMesh Setup](docs/images/meshing-snappy-setup.png) | ![Light Theme Workspace](docs/images/workspace-light-case-browser.png) |
+
 ## Architecture
 
 - `src/studio/client` (`freeFOAMStudio.exe`): Full-bleed 3D viewport host with floating translucent tool palettes, 2D sketching, direct B-Rep Pull/Move gizmos, CAD history, OpenFOAM setup dialogs, and embedded WSL2 terminal.
@@ -14,11 +26,11 @@ Direct 3D CAD and OpenFOAM CFD workstation built with a modular Rust desktop hos
 
 ## Quick Start (Windows x64)
 
-1. Download the release archive and extract it to a writable directory.
+1. Download `freeFOAM-Studio-v0.1.0-win64.zip` from [GitHub Releases](https://github.com/dentydinh/freeFOAM/releases/tag/v0.1.0) and extract it to a writable directory.
 2. Install prerequisites:
    - Microsoft Visual C++ Redistributable (2022, x64)
    - WSL2 with OpenFOAM v2412 (for meshing and solver execution)
-3. Launch `dist/studio/freeFOAMStudio.exe` (or run `scripts/start_studio.ps1` to start both `freeFOAMEngine.exe` and `freeFOAMStudio.exe`).
+3. Launch `freeFOAM-Studio-v0.1.0-win64\studio\freeFOAMStudio.exe` (automatically spawns `engine\freeFOAMEngine.exe`).
 
 ## Build from Source
 
@@ -42,9 +54,9 @@ cargo check --workspace -j 8
 python scripts/audit_ui_gate.py
 ```
 
-## Known Limitations (v0.1)
+## Known Limitations (v0.1.0)
 
-- Windows 10/11 + WSL2 is the primary target platform in v0.1.
+- Windows 10/11 + WSL2 is the primary target platform in v0.1.0.
 - Full-solid `OffsetAll` and `ShellBody` operations may fail on complex imported raw NURBS IGES shells due to native kernel constraints.
 
 ## License
