@@ -9,6 +9,11 @@ Thank you for contributing. Please follow these repository conventions before su
 5. **C++ Engine**: Prefer native NVIDIA SMLib v1.0.2 APIs, strict RAII (`std::unique_ptr`, no raw `delete`), and atomic clone-then-commit updates.
 6. **Safety**: Avoid committing local paths, private IPs, credentials, build artifacts, or large binaries.
 
+## Branch & PR Workflow
+
+- **Feedback / Bug Reports / Ideas (no fork needed)**: open an [Issue](https://github.com/dentydinh/freeFOAM/issues/new/choose) or start a thread in [Discussions](https://github.com/dentydinh/freeFOAM/discussions).
+- **Code Contributions**: target pull requests at the `dev` branch (`main` tracks verified releases). All PRs require maintainer review (`@dentydinh`).
+
 ## Verification
 
 Before opening a PR, run:

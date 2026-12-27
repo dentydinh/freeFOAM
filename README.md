@@ -59,6 +59,12 @@ python scripts/audit_ui_gate.py
 - Windows 10/11 + WSL2 is the primary target platform in v0.1.0.
 - Full-solid `OffsetAll` and `ShellBody` operations may fail on complex imported raw NURBS IGES shells due to native kernel constraints.
 
+## Community & Contributing
+
+- **Discussions (Q&A, ideas, design feedback — no fork required)**: [GitHub Discussions](https://github.com/dentydinh/freeFOAM/discussions)
+- **Bug Reports & Feature Requests**: [GitHub Issues](https://github.com/dentydinh/freeFOAM/issues/new/choose)
+- **Pull Requests**: target the [`dev`](https://github.com/dentydinh/freeFOAM/tree/dev) branch and follow [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 Licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
