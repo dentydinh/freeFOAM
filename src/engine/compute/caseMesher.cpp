@@ -92,7 +92,8 @@ void writeSolverBaselineDicts(
 ) {
     const std::string solver = spec.solverId.empty() ? "simpleFoam" : spec.solverId;
     const std::string turb = spec.turbulenceId.empty() ? "kOmegaSST" : spec.turbulenceId;
-    const bool isComp = solver.find("buoyant") != std::string::npos || solver.find("rho") != std::string::npos || solver.find("cht") != std::string::npos;
+    const bool isBoussinesq = solver.find("Boussinesq") != std::string::npos || solver.find("boussinesq") != std::string::npos;
+    const bool isComp = !isBoussinesq && (solver.find("buoyant") != std::string::npos || solver.find("rho") != std::string::npos || solver.find("cht") != std::string::npos);
     const bool isBuoy = solver.find("buoyant") != std::string::npos || solver.find("inter") != std::string::npos;
     const bool isTrans = solver.find("Pimple") != std::string::npos || solver.find("pimple") != std::string::npos || solver.find("inter") != std::string::npos;
     const double endT = spec.endTime > 0.0 ? spec.endTime : 1000.0;
@@ -182,10 +183,21 @@ void writeSolverBaselineDicts(
         outFilesWritten.push_back("system/fvSolution");
     }
 
+    std::string turbLower = turb;
+    std::transform(turbLower.begin(), turbLower.end(), turbLower.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    const bool isLes = turbLower == "smagorinsky" || turbLower == "wale" || turbLower == "dynamickeqn" ||
+        turbLower == "keqn" || turbLower == "oneeqeddy" || turbLower == "deardorffdiffstress" ||
+        turbLower == "dynamiconeddy";
     std::ostringstream tp;
     tp << makeFoamHeader("dictionary", "turbulenceProperties", "constant");
-    if (turb == "laminar") {
+    if (turbLower == "laminar") {
         tp << "simulationType  laminar;\n";
+    } else if (isLes) {
+        tp << "simulationType  LES;\n\nLES\n{\n    LESModel        " << turb
+           << ";\n    turbulence      on;\n    printCoeffs     on;\n    delta           cubeRootVol;\n"
+           << "    cubeRootVolCoeffs\n    {\n        deltaCoeff      1;\n    }\n}\n";
     } else {
         tp << "simulationType  RAS;\n\nRAS\n{\n    RASModel        " << turb << ";\n    turbulence      on;\n    printCoeffs     on;\n}\n";
     }
@@ -252,11 +264,44 @@ bool executeCaseCreate(
     } else {
         const fs::path tplRoot = locateTemplatesRoot();
         const std::string solver = spec.solverId.empty() ? "simpleFoam" : spec.solverId;
-        const bool hasThermal = solver.find("buoyant") != std::string::npos || solver.find("rho") != std::string::npos || solver.find("cht") != std::string::npos;
+        const bool isBoussinesq = solver.find("Boussinesq") != std::string::npos || solver.find("boussinesq") != std::string::npos;
+        const bool hasThermal = !isBoussinesq && (solver.find("buoyant") != std::string::npos || solver.find("rho") != std::string::npos || solver.find("cht") != std::string::npos);
         if (spec.mode != "skeleton") {
-            std::vector<std::string> copyRels = {"0/U", "0/k", "0/epsilon", "0/omega", "0/nut"};
+            const std::string turb = spec.turbulenceId.empty() ? "kOmegaSST" : spec.turbulenceId;
+            std::string turbLower = turb;
+            std::transform(turbLower.begin(), turbLower.end(), turbLower.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            std::vector<std::string> copyRels = {"0/U"};
+            if (turbLower == "laminar") {
+            } else if (turbLower == "smagorinsky" || turbLower == "wale") {
+                copyRels.push_back("0/nut");
+            } else if (turbLower == "dynamickeqn" || turbLower == "keqn" || turbLower == "oneeqeddy" || turbLower == "dynamiconeddy") {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/nut");
+            } else if (turbLower.find("spalart") != std::string::npos) {
+                copyRels.push_back("0/nuTilda");
+                copyRels.push_back("0/nut");
+            } else if (turbLower.find("epsilon") != std::string::npos) {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/epsilon");
+                copyRels.push_back("0/nut");
+            } else if (turbLower.find("omega") != std::string::npos) {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/omega");
+                copyRels.push_back("0/nut");
+            } else {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/nut");
+            }
             if (hasThermal) {
                 copyRels.push_back("constant/thermophysicalProperties");
+                copyRels.push_back("0/T");
+                copyRels.push_back("0/p_rgh");
+                copyRels.push_back("0/alphat");
+                copyRels.push_back("0/p");
+            } else if (isBoussinesq) {
+                copyRels.push_back("constant/transportProperties");
                 copyRels.push_back("0/T");
                 copyRels.push_back("0/p_rgh");
                 copyRels.push_back("0/alphat");

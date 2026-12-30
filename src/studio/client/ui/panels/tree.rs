@@ -1707,9 +1707,24 @@ pub fn showFloatingTree(
                                                 &t.id,
                                             ) {
                                                 setup.turbulenceId = t.id.clone();
+                                                let activeFields = schema.resolveActiveFields(
+                                                    &setup.solverId,
+                                                    &setup.turbulenceId,
+                                                );
+                                                let activeSet: BTreeSet<&str> = activeFields
+                                                    .iter()
+                                                    .map(|f| f.id.as_str())
+                                                    .collect();
+                                                for tf in ["k", "epsilon", "omega", "nuTilda", "nut"] {
+                                                    if !activeSet.contains(tf) {
+                                                        setup.initialFields.remove(tf);
+                                                    }
+                                                }
                                                 events.dirtyMask.turbulence = true;
                                                 events.dirtyMask.fvSchemes = true;
                                                 events.dirtyMask.fvSolution = true;
+                                                events.dirtyMask.controlDict = true;
+                                                events.dirtyMask.initialFields = true;
                                             }
                                         }
                                     },
@@ -2226,6 +2241,7 @@ pub fn showFloatingTree(
                                                 ConstraintOrigin::ApplicationChanged,
                                             );
                                             events.dirtyMask = crate::app::CaseDirtyMask::all();
+                                            events.materialChanged = true;
                                         }
                                     }
                                 },

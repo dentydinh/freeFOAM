@@ -193,6 +193,8 @@ impl FreeFoamApp {
             self.decompStale = nProcs > 1
                 && self.hasProcessorDirs
                 && ((self.caseIntegrity.decompMeshHash != 0 && self.caseIntegrity.decompMeshHash != mh)
+                    || (self.caseIntegrity.dictsHash != 0
+                        && self.caseIntegrity.dictsHash != self.caseIntegrity.decompDictsHash)
                     || (self.caseIntegrity.decompNProcs != 0 && self.caseIntegrity.decompNProcs != nProcs)
                     || (!self.caseIntegrity.decompMethod.is_empty()
                         && self.caseIntegrity.decompMethod != methodStr));
@@ -229,6 +231,7 @@ impl FreeFoamApp {
         if mh != 0 {
             self.caseIntegrity.meshHash = mh;
             self.caseIntegrity.decompMeshHash = mh;
+            self.caseIntegrity.decompDictsHash = self.caseIntegrity.dictsHash;
             self.caseIntegrity.decompNProcs = self.physicsSetup.nProcs.max(1);
             self.caseIntegrity.decompMethod = self.physicsSetup.decomposeMethod.label().to_string();
             self.saveCaseIntegrityToCache();
@@ -251,6 +254,7 @@ impl FreeFoamApp {
         self.caseIntegrity.meshChainHash.clear();
         if includeProcessors {
             self.caseIntegrity.decompMeshHash = 0;
+            self.caseIntegrity.decompDictsHash = 0;
             self.caseIntegrity.decompNProcs = 0;
             self.hasProcessorDirs = false;
         }

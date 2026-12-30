@@ -267,8 +267,15 @@ pub fn formatOpenFoamBcDict(
     }
 
     let mut ofType = match bcType {
-        "fixedValueTemp" | "fixedValueVector" | "fixedValueScalar" => "fixedValue",
+        "fixedValueTemp" | "fixedValueVector" | "fixedValueScalar" | "fixedValueTurb" => "fixedValue",
         "inletOutletScalar" | "inletOutletVector" => "inletOutlet",
+        "compressibleAlphatWallFunction" => {
+            if isCompressible {
+                "compressible::alphatWallFunction"
+            } else {
+                "alphatJayatillekeWallFunction"
+            }
+        }
         other => other,
     };
     if !isCompressible
@@ -356,18 +363,23 @@ pub fn formatOpenFoamBcDict(
             if ofType == "waveTransmissive" && k == "field" {
                 continue;
             }
+            let outKey = if k == "prt" && fieldId == "alphat" {
+                "Prt"
+            } else {
+                k.as_str()
+            };
             let formatted = match v {
                 BcParamValue::Scalar(s) => {
                     let cs = formatOpenFoamScalar(*s);
-                    let isFunction1Scalar = (k == "omega" && ofType == "rotatingWallVelocity")
-                        || (matches!(k.as_str(), "Q" | "Ta")
+                    let isFunction1Scalar = (outKey == "omega" && ofType == "rotatingWallVelocity")
+                        || (matches!(outKey, "Q" | "Ta")
                             && ofType == "externalWallHeatFluxTemperature")
-                        || (matches!(k.as_str(), "axialVelocity" | "radialVelocity" | "rpm")
+                        || (matches!(outKey, "axialVelocity" | "radialVelocity" | "rpm")
                             && ofType == "cylindricalInletVelocity")
-                        || (matches!(k.as_str(), "flowRate" | "rpm")
+                        || (matches!(outKey, "flowRate" | "rpm")
                             && ofType == "swirlFlowRateInletVelocity");
                     let isBareScalar = matches!(
-                        k.as_str(),
+                        outKey,
                         "rhoInlet"
                             | "rhoOutlet"
                             | "Cmu"
@@ -421,10 +433,10 @@ pub fn formatOpenFoamBcDict(
                     }
                 }
             };
-            if k == "value" {
+            if outKey == "value" {
                 mainVal = formatted;
             } else {
-                extraParams.push((k.clone(), formatted));
+                extraParams.push((outKey.to_string(), formatted));
             }
         }
         if mainVal.is_empty()

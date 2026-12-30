@@ -231,6 +231,11 @@ bool SmlibSession::Impl::tryHandlePolyStlOpLocked(
     if (!polyStlShells_.empty() && (params.path.empty() || params.path == activeStlPath_)) {
         working = clonePolyBrep(polyStlShells_.front().get(), err);
         if (!working) return false;
+    } else if ((params.path.empty() || params.path == activeStlPath_) && lastMesh_.indices.size() >= 3) {
+        if (!buildPolyBrepFromCadm(lastMesh_, working) || !working) {
+            err = "Failed to construct SmPolyBrep from active mesh";
+            return false;
+        }
     } else if (!params.path.empty()) {
         working = loadPolyBrepFromStlPath(params.path, err);
         if (!working) return false;

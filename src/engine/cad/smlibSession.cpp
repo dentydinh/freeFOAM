@@ -63,6 +63,8 @@ std::wstring utf8ToWide(const std::string& s) {
 #endif
 }
 
+}
+
 bool buildPolyBrepFromCadm(const CadmMeshData& mesh, std::unique_ptr<SmPolyBrep>& outPoly) {
     outPoly.reset();
     const size_t nTris = mesh.indices.size() / 3;
@@ -90,6 +92,8 @@ bool buildPolyBrepFromCadm(const CadmMeshData& mesh, std::unique_ptr<SmPolyBrep>
     outPoly.reset(rawPoly);
     return true;
 }
+
+namespace {
 
 long encodeRoleCode(const std::string& role) {
     if (role == "fluid") return 1;
@@ -562,10 +566,40 @@ bool SmlibSession::Impl::importFiles(
     resp.chainHash = chainHash_;
     tessAngleDeg_ = std::clamp(opts.tessAngleDeg, 3.0, 45.0);
 
-    if (!appendMode && !cacheDir.empty() && ext != "stl") {
+    if (!appendMode && !cacheDir.empty()) {
         const fs::path cachedSmb = ff::pathFromUtf8(cacheDir) / "smb" / (cacheKey + ".smb");
         const fs::path cachedCadm = ff::pathFromUtf8(cacheDir) / "cadm" / (cacheKey + ".cadm");
-        if (fs::exists(cachedCadm) && readBinaryFile(cachedCadm, resp.cadmBytes)) {
+        const fs::path cachedPatches = ff::pathFromUtf8(cacheDir) / "cadm" / (cacheKey + ".patches");
+        if (ext == "stl") {
+            if (fs::exists(cachedCadm) && fs::exists(cachedPatches) && readBinaryFile(cachedCadm, resp.cadmBytes)) {
+                bodies_.clear();
+                curves_.clear();
+                polyStlShells_.clear();
+                lastMesh_ = CadmMeshData{};
+                activeStlPath_ = path;
+                activeStlPaths_ = paths;
+                activeStlScale_ = (opts.scale > 1e-12) ? opts.scale : 1.0;
+                activeStlFeatureAngleDeg_ = opts.featureAngleDeg;
+                activeStlKeepSolids_ = opts.keepStlSolids;
+                activeStlOriginMode_ = originMode;
+                nextBodyId_ = 1;
+                nextCurveId_ = 1;
+                std::ifstream pifs(cachedPatches, std::ios::binary);
+                std::string line;
+                if (std::getline(pifs, line)) {
+                    if (!line.empty() && line.back() == '\r') line.pop_back();
+                    resp.stlInfo = line;
+                }
+                resp.patchNames.clear();
+                while (std::getline(pifs, line)) {
+                    if (!line.empty() && line.back() == '\r') line.pop_back();
+                    if (!line.empty()) resp.patchNames.push_back(line);
+                }
+                currentCadm_ = resp.cadmBytes;
+                populateResponseMetaLocked(resp, "Loaded cached STL import");
+                return true;
+            }
+        } else if (fs::exists(cachedCadm) && readBinaryFile(cachedCadm, resp.cadmBytes)) {
             if (fs::exists(cachedSmb)) {
                 std::vector<BodyEntry> loadedBodies;
                 std::vector<CurveEntry> loadedCurves;
@@ -574,6 +608,7 @@ bool SmlibSession::Impl::importFiles(
                     curves_ = std::move(loadedCurves);
                     polyStlShells_.clear();
                     activeStlPath_.clear();
+                    activeStlPaths_.clear();
                     syncFaceRangesAndNextTagLocked();
                 }
             } else {
@@ -581,6 +616,7 @@ bool SmlibSession::Impl::importFiles(
                 curves_.clear();
                 polyStlShells_.clear();
                 activeStlPath_.clear();
+                activeStlPaths_.clear();
                 nextBodyId_ = 1;
                 nextCurveId_ = 1;
             }
@@ -600,22 +636,16 @@ bool SmlibSession::Impl::importFiles(
                 mesh, resp.patchNames, diag, err)) {
             return false;
         }
-        std::unique_ptr<SmPolyBrep> polyShell;
-        buildPolyBrepFromCadm(mesh, polyShell);
+        polyStlShells_.clear();
         if (!appendMode) {
             bodies_.clear();
             curves_.clear();
             nextBodyId_ = 1;
             nextCurveId_ = 1;
-            polyStlShells_.clear();
             lastMesh_ = std::move(mesh);
-            if (polyShell) {
-                polyStlShells_.push_back(std::move(polyShell));
-            }
+            activeStlPaths_ = paths;
         } else {
-            if (polyShell) {
-                polyStlShells_.push_back(std::move(polyShell));
-            }
+            activeStlPaths_.insert(activeStlPaths_.end(), paths.begin(), paths.end());
             if (bodies_.empty()) {
                 const uint32_t vOff = lastMesh_.numVerts();
                 const uint32_t fOff = lastMesh_.numFaces;
@@ -638,6 +668,10 @@ bool SmlibSession::Impl::importFiles(
             }
         }
         activeStlPath_ = path;
+        activeStlScale_ = stlScale;
+        activeStlFeatureAngleDeg_ = opts.featureAngleDeg;
+        activeStlKeepSolids_ = opts.keepStlSolids;
+        activeStlOriginMode_ = originMode;
         currentCadm_ = lastMesh_.encodeCadmV1();
         writeCacheLocked(cacheDir, chainHash_, false);
         resp.cadmBytes = currentCadm_;
@@ -649,6 +683,17 @@ bool SmlibSession::Impl::importFiles(
              << ";shells=" << diag.connectedShells
              << ";solids=" << diag.solidNames.size();
         resp.stlInfo = info.str();
+        if (!appendMode && !cacheDir.empty()) {
+            ensureCacheDirs(cacheDir);
+            const fs::path cachedPatches = ff::pathFromUtf8(cacheDir) / "cadm" / (chainHash_ + ".patches");
+            std::ofstream pofs(cachedPatches, std::ios::binary | std::ios::trunc);
+            if (pofs) {
+                pofs << resp.stlInfo << "\n";
+                for (const auto& pn : resp.patchNames) {
+                    pofs << pn << "\n";
+                }
+            }
+        }
         populateResponseMetaLocked(resp, "Imported STL");
         return true;
     }
@@ -1506,10 +1551,10 @@ std::string SmlibSession::Impl::findExistingCacheKey(const fs::path& dir, const 
     const std::string suffix = "_" + hash8 + "." + ext;
     for (const auto& entry : fs::directory_iterator(dir, ec)) {
         if (!entry.is_regular_file(ec)) continue;
-        const std::string fname = entry.path().filename().string();
+        const std::string fname = ff::pathToUtf8(entry.path().filename());
         if (fname.size() > suffix.size() &&
             fname.compare(fname.size() - suffix.size(), suffix.size(), suffix) == 0) {
-            return entry.path().stem().string();
+            return ff::pathToUtf8(entry.path().stem());
         }
     }
     return {};
@@ -1518,7 +1563,7 @@ std::string SmlibSession::Impl::findExistingCacheKey(const fs::path& dir, const 
 std::string SmlibSession::Impl::resolveOrMakeCacheKeyInDir(const fs::path& dir, const std::string& rawStem, const std::string& hash16, const std::string& ext) const {
     const std::string hash8 = hash16.size() >= 8 ? hash16.substr(0, 8) : hash16;
     if (!dir.empty()) {
-        const std::string mapKey = dir.string() + "|" + ext + "|" + hash8;
+        const std::string mapKey = ff::pathToUtf8(dir) + "|" + ext + "|" + hash8;
         auto it = cacheKeyByHash8_.find(mapKey);
         if (it != cacheKeyByHash8_.end()) return it->second;
         const std::string hit = findExistingCacheKey(dir, hash8, ext);

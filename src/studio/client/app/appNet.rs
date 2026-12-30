@@ -458,6 +458,8 @@ impl FreeFoamApp {
                     append,
                 } => {
                     self.cadBusy = None;
+                    self.liveDragInFlight = false;
+                    self.liveTxnActive = false;
                     let replayTargetId = self.activeReplayTargetOpId.take();
                     let isOp = !append && name.ends_with(".cadm") && !self.history.is_empty();
                     let preserveForReplay = replayTargetId.is_some();
@@ -564,6 +566,8 @@ impl FreeFoamApp {
                 }
                 NetEvent::CadmRestored { name, chunk, chainHash, cadMeta } => {
                     self.cadBusy = None;
+                    self.liveDragInFlight = false;
+                    self.liveTxnActive = false;
                     self.historyCadHidden = false;
                     self.bodies.clear();
                     self.patches.clear();
@@ -790,6 +794,9 @@ impl FreeFoamApp {
                 }
                 NetEvent::CadLiveError { opCode, phase, message } => {
                     self.liveDragInFlight = false;
+                    if message == "superseded" {
+                        continue;
+                    }
                     if phase == LivePhaseSpec::Commit {
                         self.liveTxnActive = false;
                         self.pendingLiveOp = None;
@@ -933,6 +940,8 @@ impl FreeFoamApp {
                 }
                 NetEvent::CadError(msg) => {
                     self.cadBusy = None;
+                    self.liveDragInFlight = false;
+                    self.liveTxnActive = false;
                     self.pendingReplayQueue.clear();
                     self.activeReplayTargetOpId = None;
                     if self.history.last().is_some_and(|op| !op.isGroup && op.chainHash.is_empty()) {
@@ -946,6 +955,7 @@ impl FreeFoamApp {
                 }
                 NetEvent::MeshLoadError(msg) => {
                     self.meshLoadPending = false;
+                    self.cadBusy = None;
                     self.pushEngineError(msg);
                 }
                 NetEvent::Notice(msg) => {

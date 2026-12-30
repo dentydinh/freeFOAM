@@ -40,13 +40,13 @@ static bool startComputeDll(const std::string& host, uint16_t port) {
     const fs::path dllPath = exeDir / "freeFOAMCompute.dll";
     HMODULE mod = LoadLibraryW(dllPath.wstring().c_str());
     if (!mod) {
-        std::cerr << "[freeFOAMEngine] LoadLibraryW failed for " << dllPath.string()
+        std::cerr << "[freeFOAMEngine] LoadLibraryW failed for " << ff::pathToUtf8(dllPath)
                   << " (err=" << GetLastError() << ")\n";
         return false;
     }
     auto fn = reinterpret_cast<ComputeStartFn>(GetProcAddress(mod, "freeFOAMComputeStart"));
     if (!fn) {
-        std::cerr << "[freeFOAMEngine] Missing freeFOAMComputeStart in " << dllPath.string() << "\n";
+        std::cerr << "[freeFOAMEngine] Missing freeFOAMComputeStart in " << ff::pathToUtf8(dllPath) << "\n";
         return false;
     }
     return fn(host.c_str(), port) == 0;
@@ -54,12 +54,12 @@ static bool startComputeDll(const std::string& host, uint16_t port) {
     const fs::path soPath = exeDir / "libfreeFOAMCompute.so";
     void* mod = dlopen(soPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
     if (!mod) {
-        std::cerr << "[freeFOAMEngine] dlopen failed for " << soPath.string() << "\n";
+        std::cerr << "[freeFOAMEngine] dlopen failed for " << ff::pathToUtf8(soPath) << "\n";
         return false;
     }
     auto fn = reinterpret_cast<ComputeStartFn>(dlsym(mod, "freeFOAMComputeStart"));
     if (!fn) {
-        std::cerr << "[freeFOAMEngine] Missing freeFOAMComputeStart in " << soPath.string() << "\n";
+        std::cerr << "[freeFOAMEngine] Missing freeFOAMComputeStart in " << ff::pathToUtf8(soPath) << "\n";
         return false;
     }
     return fn(host.c_str(), port) == 0;
@@ -122,7 +122,7 @@ static bool isCacheDirWritable(const fs::path& dir) {
     }
     static std::mutex cacheMu;
     static std::unordered_map<std::string, bool> cacheResults;
-    const std::string key = dir.string();
+    const std::string key = ff::pathToUtf8(dir);
     {
         std::lock_guard<std::mutex> lk(cacheMu);
         auto it = cacheResults.find(key);
@@ -159,12 +159,12 @@ static std::string resolveEngineCacheDir(const std::string& requested, const fs:
         return requested;
     }
     if (isCacheDirWritable(fallbackDir)) {
-        return fallbackDir.string();
+        return ff::pathToUtf8(fallbackDir);
     }
     std::error_code ec;
     fs::path tmpDir = fs::temp_directory_path(ec) / "freeFOAMEngineCache";
     fs::create_directories(tmpDir / "brep", ec);
-    return tmpDir.string();
+    return ff::pathToUtf8(tmpDir);
 }
 
 static bool saveUploadedPayload(
@@ -177,7 +177,7 @@ static bool saveUploadedPayload(
         err = "empty upload payload";
         return false;
     }
-    std::string safe = ff::pathFromUtf8(rawName.empty() ? "upload.bin" : rawName).filename().string();
+    std::string safe = ff::pathToUtf8(ff::pathFromUtf8(rawName.empty() ? "upload.bin" : rawName).filename());
     for (char& c : safe) {
         if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') {
             c = '_';
@@ -186,14 +186,14 @@ static bool saveUploadedPayload(
     const auto ts = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()
     ).count();
-    fs::path dst = uploadStagingDir() / (std::to_string(ts) + "_" + safe);
+    fs::path dst = uploadStagingDir() / ff::pathFromUtf8(std::to_string(ts) + "_" + safe);
     std::ofstream ofs(dst, std::ios::binary);
     if (!ofs) {
         err = "failed to write upload staging file";
         return false;
     }
     ofs.write(payload.data(), static_cast<std::streamsize>(payload.size()));
-    outPath = dst.string();
+    outPath = ff::pathToUtf8(dst);
     return true;
 }
 

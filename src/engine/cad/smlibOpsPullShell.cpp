@@ -642,16 +642,16 @@ bool SmlibSession::Impl::tryHandlePullShellOpLocked(
                     if (!sm::sweepSingleFaceToSolid(pickedFace, faceDir, tryDist, prism, tryErr)) {
                         return false;
                     }
+                    std::unique_ptr<SmBrep> oppPrism;
+                    std::string oppErr;
+                    const bool hasOppPrism = !isCut && params.bothSides &&
+                        sm::sweepSingleFaceToSolid(pickedFace, faceDir, -tryDist, oppPrism, oppErr);
                     const std::string boolMode = isCut ? "subtract" : "union";
                     if (!sm::applyBooleanOnBody(workOwner, prism, boolMode, tryErr)) {
                         return false;
                     }
-                    if (!isCut && params.bothSides) {
-                        std::unique_ptr<SmBrep> oppPrism;
-                        std::string oppErr;
-                        if (sm::sweepSingleFaceToSolid(pickedFace, faceDir, -tryDist, oppPrism, oppErr)) {
-                            sm::applyBooleanOnBody(workOwner, oppPrism, "union", oppErr);
-                        }
+                    if (hasOppPrism && oppPrism) {
+                        sm::applyBooleanOnBody(workOwner, oppPrism, "union", oppErr);
                     }
                     workBrep = workOwner.get();
                     SmTArray<SmFace*> resFaces;

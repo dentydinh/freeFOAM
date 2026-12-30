@@ -383,18 +383,25 @@ fn parseFieldsFfb(bytes: &[u8]) -> anyhow::Result<Vec<FieldSchema>> {
         .fields()
         .map(|list| {
             list.iter()
-                .map(|f| FieldSchema {
-                    id: f.id().unwrap_or_default().to_string(),
-                    label: f.label().unwrap_or_default().to_string(),
-                    foamClass: f.foamClass().unwrap_or_default().to_string(),
-                    valueKind: f.valueKind().unwrap_or_default().to_string(),
-                    dimensionsIncompressible: readDims(f.dimensionsIncompressible()),
-                    dimensionsCompressible: readDims(f.dimensionsCompressible()),
-                    defaultInternalIncompressible: readSchemaValue(f.defaultInternalIncompressible()),
-                    defaultInternalCompressible: readSchemaValue(f.defaultInternalCompressible()),
-                    isTurbulence: f.isTurbulence(),
-                    isThermal: f.isThermal(),
-                    isMultiphase: f.isMultiphase(),
+                .map(|f| {
+                    let id = f.id().unwrap_or_default().to_string();
+                    let mut dimensionsIncompressible = readDims(f.dimensionsIncompressible());
+                    if id == "alphat" && dimensionsIncompressible == [1, -1, -1, 0, 0, 0, 0] {
+                        dimensionsIncompressible = [0, 2, -1, 0, 0, 0, 0];
+                    }
+                    FieldSchema {
+                        id,
+                        label: f.label().unwrap_or_default().to_string(),
+                        foamClass: f.foamClass().unwrap_or_default().to_string(),
+                        valueKind: f.valueKind().unwrap_or_default().to_string(),
+                        dimensionsIncompressible,
+                        dimensionsCompressible: readDims(f.dimensionsCompressible()),
+                        defaultInternalIncompressible: readSchemaValue(f.defaultInternalIncompressible()),
+                        defaultInternalCompressible: readSchemaValue(f.defaultInternalCompressible()),
+                        isTurbulence: f.isTurbulence(),
+                        isThermal: f.isThermal(),
+                        isMultiphase: f.isMultiphase(),
+                    }
                 })
                 .collect()
         })

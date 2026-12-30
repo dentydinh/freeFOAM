@@ -130,7 +130,10 @@ public:
             int nodelay = 1;
             setsockopt(client, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
             std::thread([client, handler, auth_token]() {
-                handle_connection(client, auth_token, handler);
+                try {
+                    handle_connection(client, auth_token, handler);
+                } catch (...) {
+                }
                 ff_close_sock(client);
             }).detach();
         }
@@ -204,7 +207,13 @@ private:
             } else if (!auth_token.empty() && req.path != "/api/health" && req.header("x-freefoam-token") != auth_token) {
                 resp = HttpResponse::text(401, "Unauthorized", "invalid token");
             } else {
-                resp = handler(req);
+                try {
+                    resp = handler(req);
+                } catch (const std::exception& e) {
+                    resp = HttpResponse::text(500, "Internal Server Error", e.what());
+                } catch (...) {
+                    resp = HttpResponse::text(500, "Internal Server Error", "unhandled engine exception");
+                }
             }
 
             std::ostringstream oss;

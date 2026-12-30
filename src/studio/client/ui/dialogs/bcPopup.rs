@@ -822,6 +822,7 @@ pub fn showBoundaryConditionsPopup(
     let activeFields = schema.resolveActiveFields(&setup.solverId, &setup.turbulenceId);
     let activeSolver = schema.solver(&setup.solverId);
     let pField = activeSolver.map(|s| s.pressureField.as_str()).unwrap_or("p");
+    let isThermophysical = activeSolver.is_some_and(|s| s.requiresThermo);
     let isCompressible = activeSolver
         .is_some_and(|s| s.requiresThermo || s.pressureMode != "kinematic");
     let hasThermal = activeSolver.is_some_and(|s| s.requiresEnergy)
@@ -1212,6 +1213,7 @@ pub fn showBoundaryConditionsPopup(
                                         &patchName,
                                         curKind,
                                         isCompressible,
+                                        isThermophysical,
                                         tempDefault,
                                         fieldBcsRef,
                                         &mut events,
@@ -2136,6 +2138,7 @@ fn renderThermalTab(
     patchName: &str,
     kind: BcBoundaryKind,
     isCompressible: bool,
+    isThermophysical: bool,
     tempDefault: f64,
     fieldBcs: &mut BTreeMap<String, FieldBcConfig>,
     events: &mut BcPopupEvents,
@@ -2231,7 +2234,12 @@ fn renderThermalTab(
                         let mut np = BTreeMap::new();
                         np.insert("mode".into(), BcParamValue::Text("power".into()));
                         np.insert("Q".into(), BcParamValue::Scalar(powerW));
-                        np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        if isThermophysical {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        } else {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("lookup".into()));
+                            np.insert("kappa".into(), BcParamValue::Text("kappa".into()));
+                        }
                         np.insert("value".into(), BcParamValue::Scalar(tempDefault));
                         fieldBcs.insert("T".into(), FieldBcConfig { bcType: "externalWallHeatFluxTemperature".into(), params: np });
                     }
@@ -2239,7 +2247,12 @@ fn renderThermalTab(
                         let mut np = BTreeMap::new();
                         np.insert("mode".into(), BcParamValue::Text("flux".into()));
                         np.insert("q".into(), BcParamValue::Scalar(flux));
-                        np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        if isThermophysical {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        } else {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("lookup".into()));
+                            np.insert("kappa".into(), BcParamValue::Text("kappa".into()));
+                        }
                         np.insert("value".into(), BcParamValue::Scalar(tempDefault));
                         fieldBcs.insert("T".into(), FieldBcConfig { bcType: "externalWallHeatFluxTemperature".into(), params: np });
                     }
@@ -2248,7 +2261,12 @@ fn renderThermalTab(
                         np.insert("mode".into(), BcParamValue::Text("coefficient".into()));
                         np.insert("h".into(), BcParamValue::Scalar(htc));
                         np.insert("Ta".into(), BcParamValue::Scalar(tInf));
-                        np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        if isThermophysical {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("fluidThermo".into()));
+                        } else {
+                            np.insert("kappaMethod".into(), BcParamValue::Text("lookup".into()));
+                            np.insert("kappa".into(), BcParamValue::Text("kappa".into()));
+                        }
                         np.insert("value".into(), BcParamValue::Scalar(tInf));
                         fieldBcs.insert("T".into(), FieldBcConfig { bcType: "externalWallHeatFluxTemperature".into(), params: np });
                     }

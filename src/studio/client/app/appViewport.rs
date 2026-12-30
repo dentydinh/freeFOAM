@@ -4969,6 +4969,8 @@ impl eframe::App for FreeFoamApp {
                 nProcs: self.physicsSetup.nProcs.max(1),
                 locationInsideCad,
                 ofFlavor: self.physicsSetup.ofFlavor,
+                checkOk: self.meshObject.as_ref().and_then(|m| m.checkOk),
+                checkSummary: self.meshObject.as_ref().and_then(|m| m.checkSummary.as_deref()),
                 forceFront: self.popupBringToFront == Some("ffMeshEditorDialog"),
             };
             let mev = showMeshEditorDialog(

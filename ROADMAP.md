@@ -8,6 +8,7 @@ This document tracks the core engineering milestones completed in **v0.1.0** and
 - Modular Rust workstation (`freeFOAMStudio.exe`, `freeFOAMUiKit.dll`, `freeFOAMGpu.dll`, `freeFOAMProtocol.dll`) built on `eframe` / `egui 0.38` and `wgpu 30`.
 - Full-bleed 3D viewport with reversed-Z surface/edge/mesh rendering, `R32Uint` GPU face picking, depth-peel selection, and multi-plane section clipping.
 - Unified `freeFOAMUiKit` design system (Dark & Light themes, `DialogShell` floating translucent HUDs, zero layout shift, industry-standard mouse navigation presets).
+- Custom `fF` application icon, standalone 5-second frameless boot splash screen with background engine/WSL2 probing, and GNU GPL-3.0 licensing.
 - Anchored Case Folder flyout with asynchronous lazy directory scanning, separated **Engine & Command Log** popover (`All / Errors / SMLib / Commands`), and dedicated ANSI WSL2 terminal.
 
 ### Native 3D CAD Kernel (`src/engine/cad/`)
@@ -20,8 +21,13 @@ This document tracks the core engineering milestones completed in **v0.1.0** and
 - Zero-guessing explicit OpenFOAM v2412 dictionary generation (`snappyHexMesh`, `cfMesh`, `blockMesh`, `controlDict`, `fvSchemes`, `fvSolution`, `decomposeParDict`, `0/*` boundary fields).
 - Static data-only VTK 9.4.2 skin mesh visualization, planar and crinkle section slicing, mesh quality inspection, and live solver residual telemetry.
 
+## v0.1.1 — Patch & Community Feedback Update (In Progress on `dev`)
+
+- Community feedback fixes, polish, and stability updates targeting the `v0.1.1` patch release.
+
 ## v0.2.0 — Planned Improvements
 
+- **Technical Documentation Portal (`dentydinh.github.io`)**: Publish full FlatBuffers `ff.cad` RPC op reference, engine initialization guides, OpenFOAM dictionary emitter specs, and end-to-end CAD-to-CFD video/screenshot showcase.
 - **Embedded PowerShell & Multi-Tab Terminal**: Add optional Windows PowerShell / remote SSH tabs alongside the WSL2 OpenFOAM terminal.
 - **Enhanced IGES / NURBS Robustness**: Improve analytic surface recognition (cylinders/cones/spheres) and multi-face repair workflows for complex imported IGES geometries.
 - **Interactive Post-Processing**: Add VTK contour field coloring (`p`, `U`, `k`, `omega`, `T`), vector glyphs, and streamlines directly inside the `wgpu` viewport.
@@ -30,4 +36,4 @@ This document tracks the core engineering milestones completed in **v0.1.0** and
 
 ## Feedback & Proposals
 
-Open a [Feature Request](.github/ISSUE_TEMPLATE/feature_request.md) or [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md) on GitHub to help prioritize upcoming milestones.
+Join [GitHub Discussions](https://github.com/dentydinh/freeFOAM/discussions) or open a [Feature Request](https://github.com/dentydinh/freeFOAM/issues/new?template=feature_request.md) / [Bug Report](https://github.com/dentydinh/freeFOAM/issues/new?template=bug_report.md) to help prioritize upcoming milestones.

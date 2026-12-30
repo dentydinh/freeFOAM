@@ -13,7 +13,7 @@ namespace ff {
 
 std::string detectStepIgesUnit(const std::string& in_path) {
     const std::string ext = lowerExt(in_path);
-    std::ifstream ifs(in_path, std::ios::binary);
+    std::ifstream ifs(ff::pathFromUtf8(in_path), std::ios::binary);
     if (!ifs) return "unknown";
 
 

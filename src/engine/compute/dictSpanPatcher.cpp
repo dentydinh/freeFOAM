@@ -342,6 +342,126 @@ bool applySingleEditInMemory(std::string& text, const CaseDictEditFbT& edit, std
     SpanScanner sc{text, 0};
     sc.scanBlock(tree, false);
 
+    if (edit.bcType == "__syncControlDictResiduals__") {
+        std::vector<std::string> activeList;
+        std::set<std::string> activeSet;
+        {
+            std::istringstream iss(edit.value);
+            std::string tok;
+            while (iss >> tok) {
+                if (activeSet.insert(tok).second) {
+                    activeList.push_back(tok);
+                }
+            }
+        }
+        const std::set<std::string> turbFields = {"k", "epsilon", "omega", "nuTilda", "nut"};
+        const EntrySpan* functionsDict = findByKeyPath(tree, {"functions"});
+        if (!functionsDict || !functionsDict->isSubDict) {
+            return true;
+        }
+        auto toLowerTrimmed = [](const std::string& raw) -> std::string {
+            size_t a = 0;
+            while (a < raw.size() && std::isspace(static_cast<unsigned char>(raw[a]))) ++a;
+            size_t b = raw.size();
+            while (b > a && std::isspace(static_cast<unsigned char>(raw[b - 1]))) --b;
+            std::string out = raw.substr(a, b - a);
+            std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            return out;
+        };
+        auto unquoteToken = [](const std::string& raw) -> std::string {
+            if (raw.size() >= 2 && ((raw.front() == '"' && raw.back() == '"') || (raw.front() == '\'' && raw.back() == '\''))) {
+                return raw.substr(1, raw.size() - 2);
+            }
+            return raw;
+        };
+        struct RhsReplacement {
+            size_t rhsStart;
+            size_t rhsEnd;
+            std::string newRhs;
+        };
+        std::vector<RhsReplacement> replacements;
+        for (const auto& child : functionsDict->children) {
+            if (!child.isSubDict) continue;
+            const std::string keyLower = toLowerTrimmed(child.unquotedKey);
+            bool isResidualDict = (keyLower == "residuals" || keyLower == "solverinfo");
+            if (!isResidualDict) {
+                for (const auto& entry : child.children) {
+                    if (!entry.isSubDict && entry.unquotedKey == "type") {
+                        const std::string typeVal = toLowerTrimmed(text.substr(entry.rhsStart, entry.rhsEnd - entry.rhsStart));
+                        if (typeVal == "residuals" || typeVal == "solverinfo") {
+                            isResidualDict = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!isResidualDict) continue;
+            const EntrySpan* fieldsEntry = nullptr;
+            for (const auto& entry : child.children) {
+                if (!entry.isSubDict && entry.unquotedKey == "fields") {
+                    fieldsEntry = &entry;
+                    break;
+                }
+            }
+            if (!fieldsEntry) continue;
+            const std::string existingRhs = text.substr(fieldsEntry->rhsStart, fieldsEntry->rhsEnd - fieldsEntry->rhsStart);
+            const size_t openParen = existingRhs.find('(');
+            const size_t closeParen = existingRhs.rfind(')');
+            if (openParen == std::string::npos || closeParen == std::string::npos || closeParen <= openParen) {
+                continue;
+            }
+            const std::string inner = existingRhs.substr(openParen + 1, closeParen - openParen - 1);
+            std::vector<std::string> existingTokens;
+            bool hasWildcard = false;
+            std::istringstream tiss(inner);
+            std::string tok;
+            while (tiss >> tok) {
+                const std::string clean = unquoteToken(tok);
+                if (clean == ".*" || clean == ".+" || clean.find(".*") != std::string::npos || clean.find(".+") != std::string::npos) {
+                    hasWildcard = true;
+                    break;
+                }
+                existingTokens.push_back(tok);
+            }
+            if (existingTokens.empty() || hasWildcard) continue;
+            std::vector<std::string> merged;
+            std::set<std::string> seen;
+            for (const auto& rawTok : existingTokens) {
+                const std::string clean = unquoteToken(rawTok);
+                if (turbFields.count(clean) > 0 && activeSet.count(clean) == 0) {
+                    continue;
+                }
+                if (seen.insert(clean).second) {
+                    merged.push_back(rawTok);
+                }
+            }
+            for (const auto& field : activeList) {
+                if (turbFields.count(field) == 0 || field == "nut") continue;
+                if (seen.insert(field).second) {
+                    merged.push_back(field);
+                }
+            }
+            std::string newRhs = "(";
+            for (size_t i = 0; i < merged.size(); ++i) {
+                if (i > 0) newRhs.push_back(' ');
+                newRhs += merged[i];
+            }
+            newRhs.push_back(')');
+            if (newRhs != existingRhs) {
+                replacements.push_back({fieldsEntry->rhsStart, fieldsEntry->rhsEnd, std::move(newRhs)});
+            }
+        }
+        std::sort(replacements.begin(), replacements.end(), [](const RhsReplacement& a, const RhsReplacement& b) {
+            return a.rhsStart > b.rhsStart;
+        });
+        for (const auto& rep : replacements) {
+            text.replace(rep.rhsStart, rep.rhsEnd - rep.rhsStart, rep.newRhs);
+        }
+        return true;
+    }
+
     if (edit.bcType == "__polyPatchType__" && !edit.patchName.empty()) {
         size_t searchStart = 0;
         for (const auto& e : tree) {
@@ -577,6 +697,26 @@ bool applyCaseDictPatches(
     for (const auto& kv : grouped) {
         const std::string& rel = kv.first;
         const fs::path target = root / rel;
+        if (!kv.second.empty() && kv.second[0]->bcType == "__archiveUnusedField__") {
+            if (fs::is_regular_file(target, ec)) {
+                const fs::path backupDir = root / "freeFOAM" / "backup" / "unusedFields";
+                fs::create_directories(backupDir, ec);
+                const fs::path dst = backupDir / target.filename();
+                if (fs::exists(dst, ec)) {
+                    fs::remove(dst, ec);
+                }
+                ec.clear();
+                fs::rename(target, dst, ec);
+                if (ec) {
+                    ec.clear();
+                    fs::copy_file(target, dst, fs::copy_options::overwrite_existing, ec);
+                    if (!ec) {
+                        fs::remove(target, ec);
+                    }
+                }
+            }
+            continue;
+        }
         if (!kv.second.empty() && kv.second[0]->bcType == "__foamDictWrite__") {
             const std::string& rawDict = kv.second[0]->value;
             fs::create_directories(target.parent_path(), ec);

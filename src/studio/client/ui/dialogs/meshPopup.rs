@@ -22,6 +22,8 @@ pub struct MeshPopupContext<'a> {
     pub nProcs: usize,
     pub locationInsideCad: Option<bool>,
     pub ofFlavor: OpenFoamFlavor,
+    pub checkOk: Option<bool>,
+    pub checkSummary: Option<&'a str>,
     pub forceFront: bool,
 }
 
@@ -1089,6 +1091,16 @@ pub fn showMeshEditorDialog(
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = m.gapY;
+                if let (Some(ok), Some(summary)) = (mctx.checkOk, mctx.checkSummary) {
+                    uiKit::statusBanner(
+                        ui,
+                        tokens,
+                        if ok { BannerKind::Ok } else { BannerKind::Err },
+                        "checkMesh -allGeometry -allTopology",
+                        Some(summary),
+                    );
+                    ui.add_space(m.gapY * 0.5);
+                }
                 if isCfMesh {
                     showCfmeshTab(ui, tokens, m, *activeTab, cfg, mctx, &mut events);
                 } else {
@@ -2149,6 +2161,53 @@ fn showCfmeshTab(
                         Some("Recommended: Min Cell Size ≤ Boundary Cell Size ≤ Max Cell Size."),
                     );
                 }
+                if configured
+                    && cfg.cfMaxCellSizeM > 0.0
+                    && cfg.cfBoundaryCellSizeM > 0.0
+                    && cfg.cfBoundaryCellSizeM < cfg.cfMaxCellSizeM
+                {
+                    let ratio = cfg.cfMaxCellSizeM / cfg.cfBoundaryCellSizeM;
+                    let log2r = ratio.log2();
+                    let nearestExp = log2r.round().max(0.0) as i32;
+                    let ceilExp = log2r.ceil().max(0.0) as i32;
+                    let targetRatio = 2.0_f64.powi(nearestExp);
+                    let relErr = ((ratio - targetRatio) / targetRatio).abs();
+                    if relErr > 0.02 {
+                        let snappedBnd = cfg.cfMaxCellSizeM / targetRatio;
+                        let snappedStr = freeFOAMProtocol::formatOpenFoamScalar(snappedBnd);
+                        let effRatio = 2.0_f64.powi(ceilExp);
+                        let msg = format!(
+                            "Ratio {ratio:.2}x forces octree level 2^{ceilExp} ({effRatio:.0}x jump). Recommended boundaryCellSize = {snappedStr} m (maxCellSize / 2^{nearestExp})."
+                        );
+                        ui.add_space(m.gapY * 0.5);
+                        uiKit::statusBanner(
+                            ui,
+                            tokens,
+                            BannerKind::Warn,
+                            "Non-Power-of-2 Octree Ratio",
+                            Some(&msg),
+                        );
+                        uiKit::row(ui, UiDensity::Form, |ui, fm| {
+                            if uiKit::pillBtn(
+                                ui,
+                                tokens,
+                                fm,
+                                &format!("Snap Boundary Size to {snappedStr} m (2^{nearestExp})"),
+                                Some(SvgIcon::RefreshCw),
+                                Some(tokens.accent),
+                                "",
+                            )
+                            .clicked()
+                            {
+                                cfg.cfBoundaryCellSizeM = snappedBnd;
+                                if cfg.cfMinCellSizeM > snappedBnd {
+                                    cfg.cfMinCellSizeM = snappedBnd;
+                                }
+                                events.configChanged = true;
+                            }
+                        });
+                    }
+                }
                 if cfg.cfWorkflow == CfMeshWorkflow::Cartesian2DMesh {
                     ui.add_space(m.gapY * 0.5);
                     uiKit::statusBanner(
@@ -2636,6 +2695,16 @@ fn showCfmeshTab(
                         events.configChanged = true;
                     }
                 });
+                if cfg.cfKeepCellsIntersectingBoundary {
+                    ui.add_space(m.gapY * 0.35);
+                    uiKit::statusBanner(
+                        ui,
+                        tokens,
+                        BannerKind::Warn,
+                        "keepCellsIntersectingBoundary 1 Risk",
+                        Some("Retaining cells intersecting outer boundaries can leave sliver/concave cells that fail checkMesh -allGeometry -allTopology and cause pressure oscillations."),
+                    );
+                }
                 ui.add_space(m.gapY * 0.35);
                 ui.add_enabled_ui(cfg.cfExtractFeatures, |ui| {
                     uiKit::formGrid(ui, "cfAdvAngleGrid", |ui| {

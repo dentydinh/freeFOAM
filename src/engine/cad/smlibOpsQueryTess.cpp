@@ -368,7 +368,7 @@ bool SmlibSession::Impl::tryHandleReadOnlyOpLocked(
             return false;
         }
         const std::string ext = ff::lowerExt(params.path);
-        const bool hasPolyFallback = (ext == "stl") && (!polyStlShells_.empty() || lastMesh_.indices.size() >= 3);
+        const bool hasPolyFallback = (ext == "stl") && (!polyStlShells_.empty() || lastMesh_.indices.size() >= 3 || !activeStlPath_.empty());
         if (bodies_.empty() && !hasPolyFallback) {
             err = "No active SMLib B-Rep solid to export.";
             return false;
@@ -377,8 +377,8 @@ bool SmlibSession::Impl::tryHandleReadOnlyOpLocked(
             namespace fs = std::filesystem;
             const fs::path stlFs = ff::pathFromUtf8(params.path);
             const fs::path parentFs = stlFs.parent_path();
-            const std::string p1 = ff::lowerStr(parentFs.filename().string());
-            const std::string p2 = ff::lowerStr(parentFs.parent_path().filename().string());
+            const std::string p1 = ff::lowerStr(ff::pathToUtf8(parentFs.filename()));
+            const std::string p2 = ff::lowerStr(ff::pathToUtf8(parentFs.parent_path().filename()));
             const bool isCaseTriSurface = (p1 == "trisurface" && p2 == "constant");
             const fs::path sigFs = parentFs.parent_path().parent_path() / "freeFOAM" / "cache" / "meshingStlSig.txt";
             if (isCaseTriSurface && !params.stlSigHex.empty()) {
@@ -399,13 +399,24 @@ bool SmlibSession::Impl::tryHandleReadOnlyOpLocked(
             size_t triCount = 0;
             const double angleDeg = params.hasAngleDeg && params.angleDeg > 0.0 ? params.angleDeg : 3.0;
             if (bodies_.empty()) {
+                if (lastMesh_.indices.size() < 3 && polyStlShells_.empty() && (!activeStlPaths_.empty() || !activeStlPath_.empty())) {
+                    const std::vector<std::string> srcPaths = !activeStlPaths_.empty()
+                        ? activeStlPaths_
+                        : std::vector<std::string>{activeStlPath_};
+                    std::vector<std::string> dummyPatches;
+                    StlDiagnostics dummyDiag;
+                    if (!loadStlFilesToCadm(
+                            srcPaths, activeStlScale_, activeStlFeatureAngleDeg_,
+                            activeStlKeepSolids_, activeStlOriginMode_,
+                            lastMesh_, dummyPatches, dummyDiag, err)) {
+                        return false;
+                    }
+                }
                 std::ofstream ofs(stlFs, std::ios::binary | std::ios::trunc);
                 if (!ofs.is_open()) {
                     err = "Failed to open STL output path: " + params.path;
                     return false;
                 }
-                const std::string solidName = params.label.empty() ? "wall" : params.label;
-                ofs << "solid " << solidName << "\n";
                 auto writeTri = [&](const Eigen::Vector3d& p0, const Eigen::Vector3d& p1, const Eigen::Vector3d& p2) {
                     const Eigen::Vector3d cross = (p1 - p0).cross(p2 - p0);
                     const double cl = cross.norm();
@@ -425,36 +436,75 @@ bool SmlibSession::Impl::tryHandleReadOnlyOpLocked(
                         << "  endfacet\n";
                     ++triCount;
                 };
-                if (!polyStlShells_.empty()) {
-                    std::vector<ff::modeling::TessTriOut> tris;
-                    for (const auto& sh : polyStlShells_) {
-                        if (!sh) continue;
-                        SmTArray<SmPolyFace*> pfaces;
-                        sh->GetPolyFaces(pfaces);
-                        for (ULONG i = 0; i < pfaces.GetSize(); ++i) {
-                            SmPolyFace* pf = pfaces[i];
-                            if (!pf) continue;
-                            tris.clear();
-                            ff::modeling::triangulatePolyFaceToTris(pf, pf->GetOriginalFace(), tris);
-                            for (const auto& tOut : tris) {
-                                writeTri(tOut.p[0], tOut.p[1], tOut.p[2]);
+                auto writeMeshTriByIdx = [&](size_t t) {
+                    const uint32_t i0 = lastMesh_.indices[t * 3];
+                    const uint32_t i1 = lastMesh_.indices[t * 3 + 1];
+                    const uint32_t i2 = lastMesh_.indices[t * 3 + 2];
+                    if (static_cast<size_t>(std::max({i0, i1, i2})) * 3 + 2 >= lastMesh_.positions.size()) return;
+                    const Eigen::Vector3d p0(lastMesh_.positions[i0 * 3], lastMesh_.positions[i0 * 3 + 1], lastMesh_.positions[i0 * 3 + 2]);
+                    const Eigen::Vector3d p1(lastMesh_.positions[i1 * 3], lastMesh_.positions[i1 * 3 + 1], lastMesh_.positions[i1 * 3 + 2]);
+                    const Eigen::Vector3d p2(lastMesh_.positions[i2 * 3], lastMesh_.positions[i2 * 3 + 1], lastMesh_.positions[i2 * 3 + 2]);
+                    writeTri(p0, p1, p2);
+                };
+                const auto patchGroups = ff::modeling::parsePatchSpec(params.label);
+                const size_t nMeshTris = lastMesh_.indices.size() / 3;
+                if (!patchGroups.empty() && nMeshTris > 0 && lastMesh_.triFaceIds.size() == nMeshTris) {
+                    std::unordered_map<uint32_t, std::vector<size_t>> faceTris;
+                    faceTris.reserve(lastMesh_.numFaces);
+                    for (size_t t = 0; t < nMeshTris; ++t) {
+                        faceTris[lastMesh_.triFaceIds[t]].push_back(t);
+                    }
+                    std::unordered_set<uint32_t> assigned;
+                    for (const auto& g : patchGroups) {
+                        ofs << "solid " << g.name << "\n";
+                        for (uint32_t fid : g.faceIds) {
+                            assigned.insert(fid);
+                            auto it = faceTris.find(fid);
+                            if (it == faceTris.end()) continue;
+                            for (size_t t : it->second) {
+                                writeMeshTriByIdx(t);
                             }
                         }
+                        ofs << "endsolid " << g.name << "\n";
+                    }
+                    bool wroteWallHeader = false;
+                    for (size_t t = 0; t < nMeshTris; ++t) {
+                        if (assigned.count(lastMesh_.triFaceIds[t])) continue;
+                        if (!wroteWallHeader) {
+                            ofs << "solid wall\n";
+                            wroteWallHeader = true;
+                        }
+                        writeMeshTriByIdx(t);
+                    }
+                    if (wroteWallHeader) {
+                        ofs << "endsolid wall\n";
                     }
                 } else {
-                    const size_t nTris = lastMesh_.indices.size() / 3;
-                    for (size_t t = 0; t < nTris; ++t) {
-                        const uint32_t i0 = lastMesh_.indices[t * 3];
-                        const uint32_t i1 = lastMesh_.indices[t * 3 + 1];
-                        const uint32_t i2 = lastMesh_.indices[t * 3 + 2];
-                        if (static_cast<size_t>(std::max({i0, i1, i2})) * 3 + 2 >= lastMesh_.positions.size()) continue;
-                        const Eigen::Vector3d p0(lastMesh_.positions[i0 * 3], lastMesh_.positions[i0 * 3 + 1], lastMesh_.positions[i0 * 3 + 2]);
-                        const Eigen::Vector3d p1(lastMesh_.positions[i1 * 3], lastMesh_.positions[i1 * 3 + 1], lastMesh_.positions[i1 * 3 + 2]);
-                        const Eigen::Vector3d p2(lastMesh_.positions[i2 * 3], lastMesh_.positions[i2 * 3 + 1], lastMesh_.positions[i2 * 3 + 2]);
-                        writeTri(p0, p1, p2);
+                    const std::string solidName = ff::modeling::sanitizeSolidName(params.label);
+                    ofs << "solid " << solidName << "\n";
+                    if (!polyStlShells_.empty()) {
+                        std::vector<ff::modeling::TessTriOut> tris;
+                        for (const auto& sh : polyStlShells_) {
+                            if (!sh) continue;
+                            SmTArray<SmPolyFace*> pfaces;
+                            sh->GetPolyFaces(pfaces);
+                            for (ULONG i = 0; i < pfaces.GetSize(); ++i) {
+                                SmPolyFace* pf = pfaces[i];
+                                if (!pf) continue;
+                                tris.clear();
+                                ff::modeling::triangulatePolyFaceToTris(pf, pf->GetOriginalFace(), tris);
+                                for (const auto& tOut : tris) {
+                                    writeTri(tOut.p[0], tOut.p[1], tOut.p[2]);
+                                }
+                            }
+                        }
+                    } else {
+                        for (size_t t = 0; t < nMeshTris; ++t) {
+                            writeMeshTriByIdx(t);
+                        }
                     }
+                    ofs << "endsolid " << solidName << "\n";
                 }
-                ofs << "endsolid " << solidName << "\n";
                 ofs.flush();
                 if (!ofs.good() || triCount == 0) {
                     err = triCount == 0 ? "STL mesh produced 0 triangles" : ("Failed writing STL: " + params.path);
@@ -801,6 +851,44 @@ bool SmlibSession::Impl::rebuildCadmLocked(std::vector<uint8_t>& outCadm, std::s
 
             SmTArray<SmPolyFace*> pfaces;
             poly->GetPolyFaces(pfaces);
+            Eigen::AlignedBox3d bodyBb;
+            double bodyExtent = 1.0;
+            if (sm::brepBoundingBox(entry.brep.get(), bodyBb) && !bodyBb.isEmpty()) {
+                bodyExtent = std::max(bodyBb.diagonal().norm(), 1e-6);
+            }
+            const double invPosQuant = 1.0 / (bodyExtent * 1e-6);
+            struct PosNormKey {
+                uint32_t lfid;
+                int64_t px;
+                int64_t py;
+                int64_t pz;
+                int16_t nx;
+                int16_t ny;
+                int16_t nz;
+                bool operator==(const PosNormKey& o) const noexcept {
+                    return lfid == o.lfid && px == o.px && py == o.py && pz == o.pz &&
+                           nx == o.nx && ny == o.ny && nz == o.nz;
+                }
+            };
+            struct PosNormKeyHash {
+                size_t operator()(const PosNormKey& k) const noexcept {
+                    size_t h = static_cast<size_t>(k.lfid) * 2654435761u;
+                    h ^= static_cast<size_t>(static_cast<uint64_t>(k.px) * 73856093ULL);
+                    h ^= static_cast<size_t>(static_cast<uint64_t>(k.py) * 19349663ULL);
+                    h ^= static_cast<size_t>(static_cast<uint64_t>(k.pz) * 83492791ULL);
+                    h ^= static_cast<size_t>(static_cast<uint16_t>(k.nx)) * 40503u;
+                    h ^= static_cast<size_t>(static_cast<uint16_t>(k.ny)) * 12289u;
+                    h ^= static_cast<size_t>(static_cast<uint16_t>(k.nz)) * 49157u;
+                    return h;
+                }
+            };
+            std::unordered_map<PosNormKey, uint32_t, PosNormKeyHash> vertDedup;
+            vertDedup.reserve(static_cast<size_t>(pfaces.GetSize()) * 2u + 16u);
+            cache.positions.reserve(static_cast<size_t>(pfaces.GetSize()) * 6u);
+            cache.normals.reserve(static_cast<size_t>(pfaces.GetSize()) * 6u);
+            cache.indices.reserve(static_cast<size_t>(pfaces.GetSize()) * 3u);
+            cache.triLocalFaceIds.reserve(static_cast<size_t>(pfaces.GetSize()));
+
             std::vector<ff::modeling::TessTriOut> tris;
             for (ULONG i = 0; i < pfaces.GetSize(); ++i) {
                 SmPolyFace* pf = pfaces[i];
@@ -819,18 +907,37 @@ bool SmlibSession::Impl::rebuildCadmLocked(std::vector<uint8_t>& outCadm, std::s
                 tris.clear();
                 ff::modeling::triangulatePolyFaceToTris(pf, orig, tris);
                 for (const auto& tri : tris) {
-                    const uint32_t base = static_cast<uint32_t>(cache.positions.size() / 3);
                     for (int k = 0; k < 3; ++k) {
-                        cache.positions.push_back(static_cast<float>(tri.p[k].x()));
-                        cache.positions.push_back(static_cast<float>(tri.p[k].y()));
-                        cache.positions.push_back(static_cast<float>(tri.p[k].z()));
-                        cache.normals.push_back(static_cast<float>(tri.n[k].x()));
-                        cache.normals.push_back(static_cast<float>(tri.n[k].y()));
-                        cache.normals.push_back(static_cast<float>(tri.n[k].z()));
+                        const double px = tri.p[k].x();
+                        const double py = tri.p[k].y();
+                        const double pz = tri.p[k].z();
+                        const double nx = tri.n[k].x();
+                        const double ny = tri.n[k].y();
+                        const double nz = tri.n[k].z();
+                        const PosNormKey key{
+                            lfid,
+                            static_cast<int64_t>(std::llround(px * invPosQuant)),
+                            static_cast<int64_t>(std::llround(py * invPosQuant)),
+                            static_cast<int64_t>(std::llround(pz * invPosQuant)),
+                            static_cast<int16_t>(std::llround(std::clamp(nx, -1.0, 1.0) * 1000.0)),
+                            static_cast<int16_t>(std::llround(std::clamp(ny, -1.0, 1.0) * 1000.0)),
+                            static_cast<int16_t>(std::llround(std::clamp(nz, -1.0, 1.0) * 1000.0)),
+                        };
+                        auto vit = vertDedup.find(key);
+                        if (vit == vertDedup.end()) {
+                            const uint32_t newIdx = static_cast<uint32_t>(cache.positions.size() / 3);
+                            vertDedup.emplace(key, newIdx);
+                            cache.positions.push_back(static_cast<float>(px));
+                            cache.positions.push_back(static_cast<float>(py));
+                            cache.positions.push_back(static_cast<float>(pz));
+                            cache.normals.push_back(static_cast<float>(nx));
+                            cache.normals.push_back(static_cast<float>(ny));
+                            cache.normals.push_back(static_cast<float>(nz));
+                            cache.indices.push_back(newIdx);
+                        } else {
+                            cache.indices.push_back(vit->second);
+                        }
                     }
-                    cache.indices.push_back(base);
-                    cache.indices.push_back(base + 1u);
-                    cache.indices.push_back(base + 2u);
                     cache.triLocalFaceIds.push_back(lfid);
                 }
             }

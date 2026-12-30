@@ -398,8 +398,12 @@ struct CheckMeshParser {
         size_t a = 0;
         while (a < line.size() && (line[a] == ' ' || line[a] == '\t')) ++a;
         const std::string t = line.substr(a);
-        if (t.find("Checking geometry...") != std::string::npos || t.find("Checking topology...") != std::string::npos) {
+        if (t.find("Checking topology...") != std::string::npos) {
             reset();
+            active = true;
+            return false;
+        }
+        if (t.find("Checking geometry...") != std::string::npos) {
             active = true;
             return false;
         }
