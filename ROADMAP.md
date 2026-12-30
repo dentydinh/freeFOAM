@@ -21,9 +21,11 @@ This document tracks the core engineering milestones completed in **v0.1.0** and
 - Zero-guessing explicit OpenFOAM v2412 dictionary generation (`snappyHexMesh`, `cfMesh`, `blockMesh`, `controlDict`, `fvSchemes`, `fvSolution`, `decomposeParDict`, `0/*` boundary fields).
 - Static data-only VTK 9.4.2 skin mesh visualization, planar and crinkle section slicing, mesh quality inspection, and live solver residual telemetry.
 
-## v0.1.1 — Patch & Community Feedback Update (In Progress on `dev`)
+## v0.1.1 — Patch, Stability & Performance Release (Completed)
 
-- Community feedback fixes, polish, and stability updates targeting the `v0.1.1` patch release.
+- **OpenFOAM v2412 Setup, BCs & Parallel (`#4`, `#7`–`#11`)**: Automatic unused turbulence field archival (`freeFOAM/backup/unusedFields/`), `system/controlDict` residual field sync, physical `0/omega` / `0/epsilon` initialization, `fixedValueTurb`/`compressibleAlphatWallFunction`/`Prt` & `buoyantBoussinesqSimpleFoam` fixes, case-insensitive `laminar` + full `LES` (`delta cubeRootVol`), automatic material/thermo sync on solver switch, `decompDictsHash` invalidation for parallel `decomposePar -force`, and OpenFOAM v2412 `system/setFieldsDict` generation with async `CasePatch` chaining.
+- **Meshing & VTK Post-Processing (`#5`, `#6`, `#12`–`#16`)**: Strict `.fms`/`.eMesh` disk mtime/size + shell guards for `cfMesh` and `snappyHexMesh`, `improveMeshQuality` enabled by default, `keepCellsIntersectingBoundary 1` warning, `checkMesh -allGeometry -allTopology` UI surfacing, `2^n` octree ratio validation + 1-click Snap, poly STL `parsePatchSpec` named-patch export, `cfMesh` `scaleX/Y/Z` + `edgeMeshRefinement` + `hollowCone` `topoSetDict`, `extrudeMesh` `sectorCoeffs`/`point`, and real VTK `computeQuality("nonortho")` + Jacobian threshold fix.
+- **CAD Engine, Host Stability & Model Load Performance (`#17`–`#22`)**: Fixed `PullModify bothSides` heap use-after-free, UTF-8 Windows Unicode path safety + detached HTTP `try/catch`, single-pass multi-body `.ffproj` reopen, `cadBarrierGen` `liveDragInFlight` deadlock fix, `MeshLoadError` spinner cleanup, and model load speedup (eliminated redundant mass quadrature on import/cache, zero-alloc `strtof` ASCII STL parser, lazy `SmPolyBrep`, STL `.cadm` cache, per-face vertex welding, and zero-Vec-per-edge UI indexing).
 
 ## v0.2.0 — Planned Improvements
 
