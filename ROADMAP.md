@@ -21,7 +21,11 @@ This document tracks the core engineering milestones completed in **v0.1.0** and
 - Zero-guessing explicit OpenFOAM v2412 dictionary generation (`snappyHexMesh`, `cfMesh`, `blockMesh`, `controlDict`, `fvSchemes`, `fvSolution`, `decomposeParDict`, `0/*` boundary fields).
 - Static data-only VTK 9.4.2 skin mesh visualization, planar and crinkle section slicing, mesh quality inspection, and live solver residual telemetry.
 
-## v0.2.0 — In Progress (`dev` branch)
+## v0.1.1 — Patch & Community Feedback Update (In Progress on `dev`)
+
+- Community feedback fixes, polish, and stability updates targeting the `v0.1.1` patch release.
+
+## v0.2.0 — Planned Improvements
 
 - **Technical Documentation Portal (`dentydinh.github.io`)**: Publish full FlatBuffers `ff.cad` RPC op reference, engine initialization guides, OpenFOAM dictionary emitter specs, and end-to-end CAD-to-CFD video/screenshot showcase.
 - **Embedded PowerShell & Multi-Tab Terminal**: Add optional Windows PowerShell / remote SSH tabs alongside the WSL2 OpenFOAM terminal.
