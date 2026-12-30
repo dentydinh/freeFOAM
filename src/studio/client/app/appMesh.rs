@@ -369,7 +369,7 @@ impl FreeFoamApp {
         let dz = (cmax[2] - cmin[2]).abs();
         let maxSpan = dx.max(dy).max(dz).max(1e-3);
         let maxCell = Self::niceCellSize(maxSpan / 25.0);
-        let bndCell = Self::niceCellSize(maxCell * 0.5);
+        let bndCell = maxCell * 0.5;
         self.meshSetup.cfMaxCellSizeM = maxCell;
         self.meshSetup.cfBoundaryCellSizeM = bndCell;
         self.meshSetup.cfMinCellSizeM = bndCell;
@@ -847,11 +847,35 @@ impl FreeFoamApp {
         self.dispatchAsyncMeshingStl(sigHex, None)
     }
 
-    pub(super) fn shouldRunFeatureExtract(&self, _outRelPath: &str, _stlRelPath: &str, angleKey: &str, angleDeg: f64) -> bool {
-        match self.lastFeatureAngleByKey.get(angleKey) {
+    pub(super) fn shouldRunFeatureExtract(
+        &self,
+        outRelPath: &str,
+        stlRelPath: &str,
+        angleKey: &str,
+        angleDeg: f64,
+    ) -> bool {
+        let angleChanged = match self.lastFeatureAngleByKey.get(angleKey) {
             Some(&prevAng) => (prevAng - angleDeg).abs() > 1e-3,
             None => true,
+        };
+        if angleChanged || self.settings.connectionMode.isRemote() {
+            return true;
         }
+        let Some(ref caseDir) = self.activeCaseDir else {
+            return true;
+        };
+        let outPath = Path::new(caseDir).join(outRelPath);
+        let stlPath = Path::new(caseDir).join(stlRelPath);
+        let (Ok(outMeta), Ok(stlMeta)) = (std::fs::metadata(&outPath), std::fs::metadata(&stlPath)) else {
+            return true;
+        };
+        if !outMeta.is_file() || outMeta.len() == 0 {
+            return true;
+        }
+        let (Ok(outTime), Ok(stlTime)) = (outMeta.modified(), stlMeta.modified()) else {
+            return true;
+        };
+        outTime < stlTime
     }
 
     pub(super) fn recordFeatureExtractAngle(&mut self, angleKey: &str, angleDeg: f64) {

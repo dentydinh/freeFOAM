@@ -276,7 +276,17 @@ impl FreeFoamApp {
         }
 
         if mask.initialFields {
+            let activeFields = self
+                .schema
+                .resolveActiveFields(&self.physicsSetup.solverId, &self.physicsSetup.turbulenceId);
+            let activeSet: std::collections::BTreeSet<&str> =
+                activeFields.iter().map(|f| f.id.as_str()).collect();
             for (fid, val) in &self.physicsSetup.initialFields {
+                if matches!(fid.as_str(), "k" | "epsilon" | "omega" | "nuTilda" | "nut")
+                    && !activeSet.contains(fid.as_str())
+                {
+                    continue;
+                }
                 let formatted = match val {
                     BcParamValue::Scalar(s) => Some(format!("uniform {}", fmtF(*s))),
                     BcParamValue::Vector3(v) => Some(format!(
@@ -301,7 +311,109 @@ impl FreeFoamApp {
             }
         }
 
+        if mask.turbulence {
+            self.appendTurbulenceSyncEdits(&mut edits);
+        }
+
         edits
+    }
+
+    pub(super) fn computeDefaultTurbulenceScalar(&self, fieldId: &str) -> f64 {
+        let kVal = self
+            .physicsSetup
+            .initialFields
+            .get("k")
+            .and_then(|v| v.asF64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(0.375);
+        let mut mixLenOpt: Option<f64> = None;
+        if let Some(ref mo) = self.meshObject {
+            for mp in &mo.patches {
+                if mp.suppressed {
+                    continue;
+                }
+                for fk in ["omega", "epsilon"] {
+                    if let Some(cfg) = mp.fieldBcs.get(fk)
+                        && let Some(ml) = cfg.params.get("mixingLength").and_then(|v| v.asF64())
+                        && ml.is_finite()
+                        && ml > 0.0
+                    {
+                        mixLenOpt = Some(ml);
+                        break;
+                    }
+                }
+                if mixLenOpt.is_some() {
+                    break;
+                }
+            }
+        }
+        let mixLen = mixLenOpt.unwrap_or_else(|| {
+            let spanOpt = if !self.bodies.is_empty() {
+                let dx = (self.cadBboxMax[0] - self.cadBboxMin[0]).abs() as f64;
+                let dy = (self.cadBboxMax[1] - self.cadBboxMin[1]).abs() as f64;
+                let dz = (self.cadBboxMax[2] - self.cadBboxMin[2]).abs() as f64;
+                let maxSpan = dx.max(dy).max(dz);
+                (maxSpan.is_finite() && maxSpan > 1e-4).then_some(maxSpan)
+            } else if self.meshSetup.baseGridConfigured {
+                let dx = (self.meshSetup.bgBoundsMax[0] - self.meshSetup.bgBoundsMin[0]).abs();
+                let dy = (self.meshSetup.bgBoundsMax[1] - self.meshSetup.bgBoundsMin[1]).abs();
+                let dz = (self.meshSetup.bgBoundsMax[2] - self.meshSetup.bgBoundsMin[2]).abs();
+                let maxSpan = dx.max(dy).max(dz);
+                (maxSpan.is_finite() && maxSpan > 1e-4).then_some(maxSpan)
+            } else {
+                None
+            };
+            match spanOpt {
+                Some(maxSpan) => (0.07 * maxSpan).clamp(1e-3, 1.0),
+                None => 0.07,
+            }
+        });
+        let cMu = 0.09_f64;
+        match fieldId {
+            "k" => kVal,
+            "omega" => (kVal.sqrt() / (cMu.powf(0.25) * mixLen)).max(1e-6),
+            "epsilon" => (cMu.powf(0.75) * kVal.powf(1.5) / mixLen).max(1e-6),
+            "nut" | "nuTilda" => {
+                let w = kVal.sqrt() / (cMu.powf(0.25) * mixLen);
+                if w > 1e-12 {
+                    (kVal / w).max(1e-8)
+                } else {
+                    1e-5
+                }
+            }
+            _ => 0.0,
+        }
+    }
+
+    pub(super) fn appendTurbulenceSyncEdits(&self, edits: &mut Vec<CaseDictEditDto>) {
+        let activeFields = self
+            .schema
+            .resolveActiveFields(&self.physicsSetup.solverId, &self.physicsSetup.turbulenceId);
+        let activeSet: std::collections::BTreeSet<&str> =
+            activeFields.iter().map(|f| f.id.as_str()).collect();
+        for tf in ["k", "epsilon", "omega", "nuTilda", "nut"] {
+            if !activeSet.contains(tf) {
+                edits.push(CaseDictEditDto {
+                    relPath: format!("0/{tf}"),
+                    bcType: "__archiveUnusedField__".into(),
+                    ..CaseDictEditDto::default()
+                });
+            }
+        }
+        let activeListStr = activeFields
+            .iter()
+            .map(|f| f.id.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !activeListStr.is_empty() {
+            edits.push(CaseDictEditDto {
+                relPath: "system/controlDict".into(),
+                keyPath: vec!["functions".into()],
+                value: activeListStr,
+                bcType: "__syncControlDictResiduals__".into(),
+                ..CaseDictEditDto::default()
+            });
+        }
     }
 
     pub(super) fn appendBoundaryCaseEdits(&self, edits: &mut Vec<CaseDictEditDto>, includeDefaults: bool) {
@@ -367,10 +479,13 @@ impl FreeFoamApp {
                                     "0".into()
                                 }
                             )
-                        } else if af.id == "k" {
-                            "uniform 0.375".into()
-                        } else if af.id == "epsilon" || af.id == "omega" {
-                            "uniform 1".into()
+                        } else if matches!(af.id.as_str(), "k" | "epsilon" | "omega" | "nuTilda") {
+                            format!(
+                                "uniform {}",
+                                freeFOAMProtocol::formatOpenFoamScalar(
+                                    self.computeDefaultTurbulenceScalar(&af.id)
+                                )
+                            )
                         } else {
                             "uniform 0".into()
                         }
@@ -448,27 +563,13 @@ impl FreeFoamApp {
                                         .and_then(|v| v.asF64())
                                         .filter(|v| *v > 0.0)
                                         .unwrap_or_else(|| self.physicsSetup.operatingTempK.max(293.15)),
-                                    "k" => self
+                                    "k" | "epsilon" | "omega" | "nuTilda" => self
                                         .physicsSetup
                                         .initialFields
-                                        .get("k")
+                                        .get(&field)
                                         .and_then(|v| v.asF64())
-                                        .filter(|v| *v > 0.0)
-                                        .unwrap_or(0.375),
-                                    "epsilon" => self
-                                        .physicsSetup
-                                        .initialFields
-                                        .get("epsilon")
-                                        .and_then(|v| v.asF64())
-                                        .filter(|v| *v > 0.0)
-                                        .unwrap_or(1.0),
-                                    "omega" => self
-                                        .physicsSetup
-                                        .initialFields
-                                        .get("omega")
-                                        .and_then(|v| v.asF64())
-                                        .filter(|v| *v > 0.0)
-                                        .unwrap_or(1.0),
+                                        .filter(|v| v.is_finite() && *v > 0.0)
+                                        .unwrap_or_else(|| self.computeDefaultTurbulenceScalar(field.as_str())),
                                     _ => s,
                                 };
                                 pv = BcParamValue::Scalar(fallbackVal);
@@ -583,9 +684,10 @@ impl FreeFoamApp {
         self.caseSyncDirtyAt = None;
         let mut edits = self.collectCasePatchEdits();
         self.caseDirtyMask = CaseDirtyMask::default();
-        edits.retain(|e| !e.relPath.starts_with("0/"));
+        edits.retain(|e| !e.relPath.starts_with("0/") && e.bcType != "__syncControlDictResiduals__");
         self.saveBcDiskCacheToCase();
         self.appendBoundaryCaseEdits(&mut edits, true);
+        self.appendTurbulenceSyncEdits(&mut edits);
         if !edits.is_empty() && self.servers.computeConnected {
             self.net.send(NetCmd::CasePatch {
                 caseDir: caseStr,
@@ -715,8 +817,16 @@ impl FreeFoamApp {
         let Some(caseStr) = self.activeCaseDir.clone() else {
             return;
         };
+        let turbDirty = self.caseDirtyMask.turbulence;
         let mut edits = self.collectCasePatchEdits();
         self.caseDirtyMask = CaseDirtyMask::default();
+        if turbDirty && self.meshObject.is_some() {
+            edits.retain(|e| {
+                !(e.bcType == "__archiveUnusedField__" || e.bcType == "__syncControlDictResiduals__")
+            });
+            self.appendBoundaryCaseEdits(&mut edits, true);
+            self.appendTurbulenceSyncEdits(&mut edits);
+        }
         if self.solverRunning {
             if self.physicsSetup.controlDict.runTimeModifiable {
                 edits.retain(|e| {
@@ -2260,6 +2370,11 @@ impl FreeFoamApp {
                                     self.meshSetup.cfFeatureAngleDeg
                                 ));
                                 self.recordFeatureExtractAngle("cfFeatureAngleDeg", self.meshSetup.cfFeatureAngleDeg);
+                            } else {
+                                cmds.push(format!(
+                                    "if [ ! -s constant/triSurface/{activeStem}.fms ] || [ constant/triSurface/{activeStl} -nt constant/triSurface/{activeStem}.fms ]; then surfaceFeatureEdges -angle {:.1} constant/triSurface/{activeStl} constant/triSurface/{activeStem}.fms; fi",
+                                    self.meshSetup.cfFeatureAngleDeg
+                                ));
                             }
                         }
                         let nProcs = self.physicsSetup.nProcs.max(1);
@@ -2283,7 +2398,7 @@ impl FreeFoamApp {
                 }
             }
             ToolAction::CheckMesh => {
-                self.runOpenfoamUtility("checkMesh", "checkMesh".into());
+                self.runOpenfoamUtility("checkMesh", "checkMesh -allGeometry -allTopology".into());
             }
             ToolAction::LoadSkinMesh => {
                 if self.servers.cadConnected && self.servers.vtkEnabled {

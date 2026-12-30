@@ -254,7 +254,28 @@ bool executeCaseCreate(
         const std::string solver = spec.solverId.empty() ? "simpleFoam" : spec.solverId;
         const bool hasThermal = solver.find("buoyant") != std::string::npos || solver.find("rho") != std::string::npos || solver.find("cht") != std::string::npos;
         if (spec.mode != "skeleton") {
-            std::vector<std::string> copyRels = {"0/U", "0/k", "0/epsilon", "0/omega", "0/nut"};
+            const std::string turb = spec.turbulenceId.empty() ? "kOmegaSST" : spec.turbulenceId;
+            std::string turbLower = turb;
+            std::transform(turbLower.begin(), turbLower.end(), turbLower.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            std::vector<std::string> copyRels = {"0/U"};
+            if (turbLower == "laminar") {
+            } else if (turbLower.find("spalart") != std::string::npos) {
+                copyRels.push_back("0/nuTilda");
+                copyRels.push_back("0/nut");
+            } else if (turbLower.find("epsilon") != std::string::npos) {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/epsilon");
+                copyRels.push_back("0/nut");
+            } else if (turbLower.find("omega") != std::string::npos) {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/omega");
+                copyRels.push_back("0/nut");
+            } else {
+                copyRels.push_back("0/k");
+                copyRels.push_back("0/nut");
+            }
             if (hasThermal) {
                 copyRels.push_back("constant/thermophysicalProperties");
                 copyRels.push_back("0/T");

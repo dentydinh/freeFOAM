@@ -836,7 +836,7 @@ std::string makeCfMeshDict(
     }
     const double cfMaxNo = getDbl(ex, "cfMaxNonOrtho", 65.0);
     const double cfMaxSk = getDbl(ex, "cfMaxSkewness", 4.0);
-    if (cfMaxNo > 0.0 || cfMaxSk > 0.0 || getBool(ex, "cfImproveQuality", false)) {
+    if (cfMaxNo > 0.0 || cfMaxSk > 0.0 || getBool(ex, "cfImproveQuality", true)) {
         oss << "\nmeshQualitySettings\n{\n"
             << "    maxNonOrthogonality " << (cfMaxNo > 0.0 ? cfMaxNo : 65.0) << ";\n"
             << "    maxSkewness " << (cfMaxSk > 0.0 ? cfMaxSk : 4.0) << ";\n"

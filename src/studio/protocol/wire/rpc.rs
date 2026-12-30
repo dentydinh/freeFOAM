@@ -2225,7 +2225,7 @@ impl Default for MeshSetupConfig {
             cfBoundaryCellSizeM: defaultCfBoundaryCellSize(),
             cfMinCellSizeM: defaultCfMinCellSize(),
             cfExtractFeatures: defaultTrueRpc(),
-            cfImproveQuality: false,
+            cfImproveQuality: true,
             cfMaxNonOrtho: defaultMaxNonOrtho(),
             cfMaxSkewness: defaultMaxInternalSkewness(),
             cfRenameBoundary: defaultTrueRpc(),
