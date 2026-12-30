@@ -2241,6 +2241,7 @@ pub fn showFloatingTree(
                                                 ConstraintOrigin::ApplicationChanged,
                                             );
                                             events.dirtyMask = crate::app::CaseDirtyMask::all();
+                                            events.materialChanged = true;
                                         }
                                     }
                                 },

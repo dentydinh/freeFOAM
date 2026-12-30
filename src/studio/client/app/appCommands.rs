@@ -9,8 +9,11 @@ impl FreeFoamApp {
 
     pub(super) fn markCaseDirtyDomain(&mut self, mask: CaseDirtyMask) {
         self.caseDirtyMask.merge(mask);
-        if mask.decomposePar {
+        if mask.decomposePar || mask.turbulence || mask.initialFields {
             self.decompStale = true;
+            if mask.turbulence || mask.initialFields {
+                self.caseIntegrity.decompDictsHash = 0;
+            }
         }
         if self.activeCaseDir.is_some() {
             self.caseSyncDirtyAt = Some(Instant::now());
@@ -143,6 +146,14 @@ impl FreeFoamApp {
                 if isLes {
                     pushKv(turbRel, vec!["simulationType"], "LES".into());
                     pushKv(turbRel, vec!["LES", "LESModel"], tid.to_string());
+                    pushKv(turbRel, vec!["LES", "turbulence"], "on".into());
+                    pushKv(turbRel, vec!["LES", "printCoeffs"], "on".into());
+                    pushKv(turbRel, vec!["LES", "delta"], "cubeRootVol".into());
+                    pushKv(
+                        turbRel,
+                        vec!["LES", "cubeRootVolCoeffs", "deltaCoeff"],
+                        "1".into(),
+                    );
                 } else {
                     pushKv(turbRel, vec!["simulationType"], "RAS".into());
                     pushKv(turbRel, vec!["RAS", "RASModel"], tid.to_string());
@@ -418,7 +429,7 @@ impl FreeFoamApp {
 
     pub(super) fn appendBoundaryCaseEdits(&self, edits: &mut Vec<CaseDictEditDto>, includeDefaults: bool) {
         let activeSolver = self.schema.solver(&self.physicsSetup.solverId);
-        let isCompressible = activeSolver.is_some_and(|s| s.pressureMode != "kinematic" || s.requiresEnergy);
+        let isCompressible = activeSolver.is_some_and(|s| s.pressureMode != "kinematic" || s.requiresThermo);
         let rhoDefault = self
             .schema
             .material(&self.physicsSetup.materialId)
@@ -574,7 +585,12 @@ impl FreeFoamApp {
                                 };
                                 pv = BcParamValue::Scalar(fallbackVal);
                             }
-                            pmap.insert(p.key.clone(), pv);
+                            let key = if !p.ofKey.is_empty() {
+                                p.ofKey.clone()
+                            } else {
+                                p.key.clone()
+                            };
+                            pmap.insert(key, pv);
                         }
                     }
                     cfgOwned = FieldBcConfig { bcType: defId, params: pmap };
@@ -688,6 +704,9 @@ impl FreeFoamApp {
         self.saveBcDiskCacheToCase();
         self.appendBoundaryCaseEdits(&mut edits, true);
         self.appendTurbulenceSyncEdits(&mut edits);
+        self.decompStale = true;
+        self.caseIntegrity.decompDictsHash = 0;
+        self.saveCaseIntegrityToCache();
         if !edits.is_empty() && self.servers.computeConnected {
             self.net.send(NetCmd::CasePatch {
                 caseDir: caseStr,
@@ -730,6 +749,9 @@ impl FreeFoamApp {
             self.physicsSetup.surfaceTensionNPerM,
             self.physicsSetup.operatingTempK,
         );
+        self.decompStale = true;
+        self.caseIntegrity.decompDictsHash = 0;
+        self.saveCaseIntegrityToCache();
         self.saveMaterialDiskCacheToCase();
         if self.servers.computeConnected {
             let edits = vec![CaseDictEditDto {
@@ -911,36 +933,73 @@ impl FreeFoamApp {
                                 let cacheDir = self.activeCacheDir();
                                 if !self.bodies.is_empty() {
                                     let bodiesSnapshot = self.bodies.clone();
+                                    let patchesSnapshot = self.patches.clone();
+                                    let targetChain = self
+                                        .chainHash
+                                        .clone()
+                                        .filter(|s| !s.is_empty())
+                                        .or_else(|| {
+                                            bodiesSnapshot
+                                                .last()
+                                                .map(|b| b.chainHash.clone())
+                                                .filter(|s| !s.is_empty())
+                                        });
                                     let mut loadedAnyLocal = false;
-                                    for (idx, body) in bodiesSnapshot.iter().enumerate() {
+                                    if let Some(ref ch) = targetChain {
                                         let cadmPath = Path::new(&cacheDir)
                                             .join("cadm")
-                                            .join(format!("{}.cadm", body.chainHash));
+                                            .join(format!("{ch}.cadm"));
                                         if let Ok(bytes) = std::fs::read(&cadmPath)
                                             && let Ok(chunk) = CadmChunk::decode(&bytes)
                                         {
                                             loadedAnyLocal = true;
                                             self.loadCadmChunk(
-                                                body.name.clone(),
+                                                self.projectName.clone(),
                                                 chunk,
-                                                body.sourcePath.clone(),
-                                                body.sourceHash.clone(),
-                                                Some(body.chainHash.clone()),
-                                                idx > 0,
+                                                self.sourceCadPath.clone(),
+                                                self.sourceHash.clone(),
+                                                Some(ch.clone()),
+                                                false,
                                                 false,
                                                 true,
-                                                Some((body.bodyId, body.faceIdOffset)),
+                                                None,
                                             );
                                         }
-                                    }
-                                    if let Some(lastB) = bodiesSnapshot.last() {
+                                        if loadedAnyLocal {
+                                            self.bodies = bodiesSnapshot;
+                                            if !patchesSnapshot.is_empty() {
+                                                self.patches = patchesSnapshot;
+                                            }
+                                            self.nextBodyId = self
+                                                .bodies
+                                                .iter()
+                                                .map(|b| b.bodyId)
+                                                .max()
+                                                .unwrap_or(0)
+                                                .saturating_add(1)
+                                                .max(1);
+                                            for b in &self.bodies {
+                                                if b.faceCount > 0 {
+                                                    let firstFid = b.faceIdOffset.saturating_add(1);
+                                                    let lastFid = b.faceIdOffset.saturating_add(b.faceCount);
+                                                    for fid in firstFid..=lastFid {
+                                                        self.topology.faceBody.insert(fid, b.bodyId);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        let fallbackName = self
+                                            .bodies
+                                            .last()
+                                            .map(|b| b.name.clone())
+                                            .unwrap_or_else(|| self.projectName.clone());
                                         self.net.send(NetCmd::CadLoadCache {
                                             cacheDir: cacheDir.clone(),
-                                            chainHash: lastB.chainHash.clone(),
+                                            chainHash: ch.clone(),
                                             restoreName: if loadedAnyLocal {
                                                 None
                                             } else {
-                                                Some(lastB.name.clone())
+                                                Some(fallbackName)
                                             },
                                         });
                                     }
@@ -1345,7 +1404,7 @@ impl FreeFoamApp {
             );
         }
 
-        if self.physicsSetup.turbulenceId != "laminar" && uMag > 0.0 {
+        if !self.physicsSetup.turbulenceId.eq_ignore_ascii_case("laminar") && uMag > 0.0 {
             let intensity = inlet
                 .fieldBcs
                 .get("k")
@@ -1398,13 +1457,89 @@ impl FreeFoamApp {
         ));
     }
 
-    pub(super) fn runPotentialFoamInit(&mut self) {
-        if self.activeCaseDir.is_some()
-            && !self.settings.connectionMode.isRemote()
-        {
-            self.flushCaseSyncNow();
-            self.caseBrowser.forceRefresh();
+    pub(super) fn formatOpenFoamSetFieldsDict(&self) -> String {
+        let fmtF = freeFOAMProtocol::formatOpenFoamScalar;
+        let activeFields = self
+            .schema
+            .resolveActiveFields(&self.physicsSetup.solverId, &self.physicsSetup.turbulenceId);
+        let activeSet: std::collections::BTreeSet<&str> =
+            activeFields.iter().map(|f| f.id.as_str()).collect();
+        let mut out = String::from(
+            "FoamFile\n{\n    version     2.0;\n    format      ascii;\n    class       dictionary;\n    location    \"system\";\n    object      setFieldsDict;\n}\n\ndefaultFieldValues\n(\n",
+        );
+        for (fid, val) in &self.physicsSetup.initialFields {
+            if !activeSet.is_empty() && !activeSet.contains(fid.as_str()) {
+                continue;
+            }
+            match val {
+                BcParamValue::Scalar(s) => {
+                    out.push_str(&format!("    volScalarFieldValue {fid} {}\n", fmtF(*s)));
+                }
+                BcParamValue::Vector3(v) => {
+                    out.push_str(&format!(
+                        "    volVectorFieldValue {fid} ({} {} {})\n",
+                        fmtF(v[0]),
+                        fmtF(v[1]),
+                        fmtF(v[2])
+                    ));
+                }
+                _ => {}
+            }
         }
+        out.push_str(");\n\nregions\n(\n");
+        for reg in &self.physicsSetup.setFieldRegions {
+            let fvLine = match &reg.value {
+                BcParamValue::Scalar(s) => {
+                    format!("volScalarFieldValue {} {}", reg.fieldName, fmtF(*s))
+                }
+                BcParamValue::Vector3(v) => {
+                    format!(
+                        "volVectorFieldValue {} ({} {} {})",
+                        reg.fieldName,
+                        fmtF(v[0]),
+                        fmtF(v[1]),
+                        fmtF(v[2])
+                    )
+                }
+                BcParamValue::Text(t) if !t.trim().is_empty() => {
+                    format!("volScalarFieldValue {} {}", reg.fieldName, t.trim())
+                }
+                _ => continue,
+            };
+            match reg.shape {
+                freeFOAMProtocol::SetFieldShape::Box => {
+                    let x0 = reg.minPt[0].min(reg.maxPt[0]);
+                    let y0 = reg.minPt[1].min(reg.maxPt[1]);
+                    let z0 = reg.minPt[2].min(reg.maxPt[2]);
+                    let x1 = reg.minPt[0].max(reg.maxPt[0]);
+                    let y1 = reg.minPt[1].max(reg.maxPt[1]);
+                    let z1 = reg.minPt[2].max(reg.maxPt[2]);
+                    out.push_str(&format!(
+                        "    boxToCell\n    {{\n        box ({} {} {}) ({} {} {});\n        fieldValues\n        (\n            {fvLine}\n        );\n    }}\n",
+                        fmtF(x0),
+                        fmtF(y0),
+                        fmtF(z0),
+                        fmtF(x1),
+                        fmtF(y1),
+                        fmtF(z1)
+                    ));
+                }
+                freeFOAMProtocol::SetFieldShape::Sphere => {
+                    out.push_str(&format!(
+                        "    sphereToCell\n    {{\n        origin ({} {} {});\n        radius {};\n        fieldValues\n        (\n            {fvLine}\n        );\n    }}\n",
+                        fmtF(reg.minPt[0]),
+                        fmtF(reg.minPt[1]),
+                        fmtF(reg.minPt[2]),
+                        fmtF(reg.radius.max(1e-6))
+                    ));
+                }
+            }
+        }
+        out.push_str(");\n");
+        out
+    }
+
+    pub(super) fn runPotentialFoamInit(&mut self) {
         let solver = self.schema.solver(&self.physicsSetup.solverId);
         let pField = solver.map(|s| s.pressureField.as_str()).unwrap_or("p");
         let isStaticP = solver.is_some_and(|s| s.pressureMode == "static");
@@ -1424,7 +1559,16 @@ impl FreeFoamApp {
         }
         let cmdStr = args.join(" ");
         self.inspectorState.initStatusMsg = Some((format!("Dispatched: {cmdStr}"), true));
-        self.runOpenfoamUtility("potentialFoam", cmdStr);
+        if self.caseSyncDirtyAt.is_some() && self.servers.computeConnected {
+            self.showPtyBar = true;
+            self.wslConsole.expanded = true;
+            self.recentJobLogs.clear();
+            self.pendingSolverJobAfterPatch = Some(cmdStr.clone());
+            self.pushConsoleLine(format!("Command: Flushing pending dicts before '{cmdStr}'."));
+            self.flushCaseSyncNow();
+        } else {
+            self.runOpenfoamUtility("potentialFoam", cmdStr);
+        }
     }
 
     pub(super) fn runSetFieldsInit(&mut self) {
@@ -1435,22 +1579,56 @@ impl FreeFoamApp {
             );
             return;
         }
-        if let Some(caseStr) = self.activeCaseDir.clone()
-            && !self.settings.connectionMode.isRemote()
-        {
-            let caseDir = Path::new(&caseStr);
-            if !caseDir.join("0").is_dir() {
-                self.flushCaseSyncNow();
-            } else {
-                self.flushCaseSyncNow();
-            }
-            self.caseBrowser.forceRefresh();
+        let Some(caseStr) = self.activeCaseDir.clone() else {
+            self.inspectorState.initStatusMsg = Some(("No active case directory".into(), false));
+            self.runOpenfoamUtility("setFields", "setFields".to_string());
+            return;
+        };
+        if !self.servers.computeConnected {
+            self.inspectorState.initStatusMsg = Some(("Compute server offline".into(), false));
+            self.runOpenfoamUtility("setFields", "setFields".to_string());
+            return;
         }
+        self.decompStale = true;
+        self.caseIntegrity.decompDictsHash = 0;
+        self.saveCaseIntegrityToCache();
+        let dictText = self.formatOpenFoamSetFieldsDict();
+        self.caseSyncDirtyAt = None;
+        let mut edits = if self.caseDirtyMask.any() {
+            let e = self.collectCasePatchEdits();
+            self.caseDirtyMask = CaseDirtyMask::default();
+            e
+        } else {
+            Vec::new()
+        };
+        edits.push(CaseDictEditDto {
+            relPath: "system/setFieldsDict".into(),
+            keyPath: Vec::new(),
+            value: dictText,
+            isRegexOverride: true,
+            patchName: String::new(),
+            bcType: "__foamDictWrite__".into(),
+            extraParams: Vec::new(),
+        });
+        self.pendingSolverJobAfterPatch = Some("setFields".to_string());
+        self.showPtyBar = true;
+        self.wslConsole.expanded = true;
+        self.recentJobLogs.clear();
         self.inspectorState.initStatusMsg = Some((
             format!("Dispatched setFields ({} region(s))", self.physicsSetup.setFieldRegions.len()),
             true,
         ));
-        self.runOpenfoamUtility("setFields", "setFields".to_string());
+        self.pushConsoleLine(format!(
+            "Command: Writing system/setFieldsDict ({} region(s)) and queuing 'setFields'.",
+            self.physicsSetup.setFieldRegions.len()
+        ));
+        self.net.send(NetCmd::CasePatch {
+            caseDir: caseStr,
+            distro: (!self.settings.wslDistro.trim().is_empty())
+                .then(|| self.settings.wslDistro.clone()),
+            bashrc: self.selectedOfBashrc(),
+            edits,
+        });
     }
 
     pub(super) fn runOpenfoamUtility(&mut self, label: &str, cmd: String) {
@@ -2287,13 +2465,17 @@ impl FreeFoamApp {
                             let stem = Path::new(&stlName).file_stem().and_then(|s| s.to_str()).unwrap_or("geometry");
                             let emeshRel = format!("constant/triSurface/{stem}.eMesh");
                             let stlRel = format!("constant/triSurface/{stlName}");
+                            let featCmd = match self.physicsSetup.ofFlavor {
+                                OpenFoamFlavor::OpenFoamCom => "surfaceFeatureExtract",
+                                OpenFoamFlavor::OpenFoamOrg => "surfaceFeatures",
+                            };
                             if self.shouldRunFeatureExtract(&emeshRel, &stlRel, "snappyIncludedAngleDeg", self.meshSetup.snappyIncludedAngleDeg) {
-                                let featCmd = match self.physicsSetup.ofFlavor {
-                                    OpenFoamFlavor::OpenFoamCom => "surfaceFeatureExtract",
-                                    OpenFoamFlavor::OpenFoamOrg => "surfaceFeatures",
-                                };
                                 cmds.push(featCmd.to_string());
                                 self.recordFeatureExtractAngle("snappyIncludedAngleDeg", self.meshSetup.snappyIncludedAngleDeg);
+                            } else {
+                                cmds.push(format!(
+                                    "if [ ! -s constant/triSurface/{stem}.eMesh ] || [ constant/triSurface/{stlName} -nt constant/triSurface/{stem}.eMesh ]; then {featCmd}; fi"
+                                ));
                             }
                         }
                         let nProcs = self.physicsSetup.nProcs.max(1);
@@ -2640,13 +2822,21 @@ impl FreeFoamApp {
                 self.popupBringToFront = Some("inspector");
             }
             ToolAction::RunPostProcess => {
-                self.flushCaseSyncNow();
-                        let nProcs = self.physicsSetup.nProcs.max(1);
+                let nProcs = self.physicsSetup.nProcs.max(1);
                 let solverId = &self.physicsSetup.solverId;
                 let cmd = format!(
                     "if [ -d processor0 ]; then mpirun --allow-run-as-root -np {nProcs} {solverId} -parallel -postProcess -latestTime; else {solverId} -postProcess -latestTime; fi"
                 );
-                self.runOpenfoamUtility("postProcess", cmd);
+                if self.caseSyncDirtyAt.is_some() && self.servers.computeConnected {
+                    self.showPtyBar = true;
+                    self.wslConsole.expanded = true;
+                    self.recentJobLogs.clear();
+                    self.pendingSolverJobAfterPatch = Some(cmd);
+                    self.pushConsoleLine("Command: Flushing pending dicts before 'postProcess'.".into());
+                    self.flushCaseSyncNow();
+                } else {
+                    self.runOpenfoamUtility("postProcess", cmd);
+                }
             }
             ToolAction::ToggleResiduals => {
                 self.showPlotWin = !self.showPlotWin;
@@ -3231,6 +3421,7 @@ impl FreeFoamApp {
         if snap.dictsHash != 0 {
             self.lastAppliedDictsHash = snap.dictsHash;
             self.lastEngineDictsHash = snap.dictsHash;
+            self.caseIntegrity.dictsHash = snap.dictsHash;
         }
         self.lastServerPolyMeshHash = snap.polyMeshHash;
         if snap.polyMeshHash != 0 {

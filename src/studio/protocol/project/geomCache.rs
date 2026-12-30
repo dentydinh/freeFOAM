@@ -9,7 +9,7 @@ use xxhash_rust::xxh3::{Xxh3, xxh3_64};
 pub const FFGS_MAGIC: [u8; 4] = *b"FFGS";
 pub const FFGS_VERSION: u32 = 1;
 pub const FFCI_MAGIC: [u8; 4] = *b"FFCI";
-pub const FFCI_VERSION: u32 = 1;
+pub const FFCI_VERSION: u32 = 2;
 const FRAME_HEADER_SIZE: usize = 24;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,7 +32,9 @@ pub struct CaseIntegrityState {
     pub meshSourceHash: String,
     pub meshChainHash: String,
     pub meshHash: u64,
+    pub dictsHash: u64,
     pub decompMeshHash: u64,
+    pub decompDictsHash: u64,
     pub decompNProcs: usize,
     pub decompMethod: String,
 }
