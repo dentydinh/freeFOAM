@@ -1,0 +1,78 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+|             *             | freeFOAM: The OpenFOAM GUI by Denty DINH        |
+|            ***            | Version:  All OpenFOAM Versions (v18xx - of10+) |
+|      ***************      | License:  Unlimited (Mesh fine without crying)  |
+|        ***********        | Notice:   No 4-core cap. No 512k cell paywall.  |
+|         *********         | Motto:    "Your RAM is the only mesh limit"     |
+|        ***     ***        | Contact:  denty.dinh@gmail.com                  |
+|       *           *       |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      meshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+surfaceFile "constant/triSurface/venturiTube.fms";
+maxCellSize 0.008;
+boundaryCellSize 0.004;
+boundaryCellSizeRefinementThickness 0.012;
+minCellSize 0.004;
+keepCellsIntersectingBoundary 0;
+
+localRefinement
+{
+    "wall"
+    {
+        cellSize 0.004;
+        refinementThickness 0.012;
+    }
+}
+
+boundaryLayers
+{
+    patchBoundaryLayers
+    {
+        "wall"
+        {
+            nLayers 3;
+            thicknessRatio 1.2;
+            maxFirstLayerThickness 0.001;
+            allowDiscontinuity 1;
+        }
+    }
+    optimiseLayer 1;
+    untangleLayers 1;
+    optimisationParameters
+    {
+        nSmoothNormals 5;
+        maxNumIterations 5;
+        featureSizeFactor 0.4;
+        reCalculateNormals 1;
+        relThicknessTol 0.1;
+    }
+}
+
+renameBoundary
+{
+    defaultName fixedWalls;
+    defaultType wall;
+    newPatchNames
+    {
+        inlet  { newName inlet;  type patch; }
+        outlet { newName outlet; type patch; }
+        wall   { newName wall;   type wall;  }
+    }
+}
+
+meshQualitySettings
+{
+    maxNonOrthogonality 65;
+    maxSkewness 4;
+}
+
+// ************************************************************************* //

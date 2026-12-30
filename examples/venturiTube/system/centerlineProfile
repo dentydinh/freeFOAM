@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+|             *             | freeFOAM: The OpenFOAM GUI by Denty DINH        |
+|            ***            | Version:  All OpenFOAM Versions (v18xx - of10+) |
+|      ***************      | License:  Unlimited (Mesh fine without crying)  |
+|        ***********        | Notice:   No 4-core cap. No 512k cell paywall.  |
+|         *********         | Motto:    "Your RAM is the only mesh limit"     |
+|        ***     ***        | Contact:  denty.dinh@gmail.com                  |
+|       *           *       |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      centerlineProfile;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+type            sets;
+libs            (sampling);
+interpolationScheme cellPoint;
+setFormat       csv;
+fields          (p U k omega);
+
+sets
+{
+    axis
+    {
+        type        uniform;
+        axis        x;
+        start       (0.002 0 0);
+        end         (0.898 0 0);
+        nPoints     450;
+    }
+}
+
+// ************************************************************************* //

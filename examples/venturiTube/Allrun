@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+surfaceFeatureEdges -angle 30 constant/triSurface/venturiTube.stl constant/triSurface/venturiTube.fms
+cartesianMesh
+improveMeshQuality
+checkMesh -allGeometry -allTopology
+simpleFoam
+postProcess -func centerlineProfile -latestTime
+touch case.foam

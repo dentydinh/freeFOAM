@@ -14,6 +14,10 @@ Direct 3D CAD and OpenFOAM CFD workstation built with a modular Rust desktop hos
 | :---: | :---: |
 | ![snappyHexMesh Setup](docs/images/meshing-snappy-setup.png) | ![Light Theme Workspace](docs/images/workspace-light-case-browser.png) |
 
+## End-to-End Validation Case
+
+- **[ISO 5167 Venturi Tube Benchmark (`examples/venturiTube/`)](examples/venturiTube/README.md)** — Full workflow built natively in freeFOAM Studio v0.1.1 (SMLib 2D Sketch → 3D Revolve → `cfMesh` `135,784` cells + 3 wall layers, `Mesh OK.` → OpenFOAM v2412 `simpleFoam` `kOmegaSST`, `0.00013%` mass error, `~89%` diffuser pressure recovery → ParaView 6.2.0 renders & Bernoulli centerline validation).
+
 ## Architecture
 
 - `src/studio/client` (`freeFOAMStudio.exe`): Full-bleed 3D viewport host with floating translucent tool palettes, 2D sketching, direct B-Rep Pull/Move gizmos, CAD history, OpenFOAM setup dialogs, and embedded WSL2 terminal.

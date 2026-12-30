@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+|             *             | freeFOAM: The OpenFOAM GUI by Denty DINH        |
+|            ***            | Version:  All OpenFOAM Versions (v18xx - of10+) |
+|      ***************      | License:  Unlimited (Mesh fine without crying)  |
+|        ***********        | Notice:   No 4-core cap. No 512k cell paywall.  |
+|         *********         | Motto:    "Your RAM is the only mesh limit"     |
+|        ***     ***        | Contact:  denty.dinh@gmail.com                  |
+|       *           *       |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    location    "0";
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (1 0 0);
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           uniform (1 0 0);
+    }
+    outlet
+    {
+        type            inletOutlet;
+        inletValue      uniform (0 0 0);
+        value           uniform (1 0 0);
+    }
+    wall
+    {
+        type            noSlip;
+    }
+}
+
+// ************************************************************************* //
