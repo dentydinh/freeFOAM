@@ -486,10 +486,12 @@ impl SceneTopologyCache {
             tris: Vec<[Vec3; 3]>,
         }
 
-        let mut accums: HashMap<u32, FaceAccum> = HashMap::new();
-        let mut edgeFaces: HashMap<([i64; 3], [i64; 3]), Vec<u32>> = HashMap::new();
-        let mut triCounts: BTreeMap<u32, usize> = BTreeMap::new();
         let triCount = indices.len() / 3;
+        let mut accums: HashMap<u32, FaceAccum> = HashMap::with_capacity(64);
+        let mut edgeFaces: HashMap<([i64; 3], [i64; 3]), (u32, u32)> =
+            HashMap::with_capacity(triCount.min(262_144));
+        let mut edgeOverflow: Vec<(u32, u32)> = Vec::new();
+        let mut triCounts: BTreeMap<u32, usize> = BTreeMap::new();
 
         for t in 0..triCount {
             let i0 = indices[t * 3] as usize;
@@ -542,9 +544,21 @@ impl SceneTopologyCache {
                     if qa == qb {
                         continue;
                     }
-                    let list = edgeFaces.entry(canonicalEdge(qa, qb)).or_default();
-                    if !list.contains(&fid) {
-                        list.push(fid);
+                    let key = canonicalEdge(qa, qb);
+                    match edgeFaces.get_mut(&key) {
+                        None => {
+                            edgeFaces.insert(key, (fid, u32::MAX));
+                        }
+                        Some(pair) => {
+                            if pair.0 != fid {
+                                if pair.1 == u32::MAX {
+                                    pair.1 = fid;
+                                } else if pair.1 != fid {
+                                    edgeOverflow.push((pair.0, fid));
+                                    edgeOverflow.push((pair.1, fid));
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -575,23 +589,30 @@ impl SceneTopologyCache {
         }
 
         if keepTrisAndAdjacency {
-            for fids in edgeFaces.into_values() {
-                if fids.len() < 2 {
+            for (a, b) in edgeFaces.into_values() {
+                if b == u32::MAX || a == b {
                     continue;
                 }
-                for i in 0..fids.len() {
-                    for j in (i + 1)..fids.len() {
-                        let a = fids[i];
-                        let b = fids[j];
-                        let adjA = self.faceAdjacency.entry(a).or_default();
-                        if !adjA.contains(&b) {
-                            adjA.push(b);
-                        }
-                        let adjB = self.faceAdjacency.entry(b).or_default();
-                        if !adjB.contains(&a) {
-                            adjB.push(a);
-                        }
-                    }
+                let adjA = self.faceAdjacency.entry(a).or_default();
+                if !adjA.contains(&b) {
+                    adjA.push(b);
+                }
+                let adjB = self.faceAdjacency.entry(b).or_default();
+                if !adjB.contains(&a) {
+                    adjB.push(a);
+                }
+            }
+            for (a, b) in edgeOverflow {
+                if a == b {
+                    continue;
+                }
+                let adjA = self.faceAdjacency.entry(a).or_default();
+                if !adjA.contains(&b) {
+                    adjA.push(b);
+                }
+                let adjB = self.faceAdjacency.entry(b).or_default();
+                if !adjB.contains(&a) {
+                    adjB.push(a);
                 }
             }
         }

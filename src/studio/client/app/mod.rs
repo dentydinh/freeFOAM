@@ -1503,6 +1503,12 @@ impl FreeFoamApp {
     }
 
     fn dispatchCadOp(&mut self, opCode: CadOpCodeSpec, params: CadOpParamsSpec, summary: String, recordHistory: bool) {
+        if self.liveTxnActive {
+            self.abortLiveCadOp();
+            self.liveDragInFlight = false;
+            self.pendingLiveOp = None;
+            self.pendingLiveCommit = None;
+        }
         let opName = opCode.asStr();
         let cacheDir = self.activeCacheDir();
         let storedBytes = encodeCadRpcRequest(&CadRpcRequestSpec {
@@ -1592,10 +1598,11 @@ impl FreeFoamApp {
                 },
                 sourcePath: prev.and_then(|b| b.sourcePath.clone()).or_else(|| fallbackSrcPath.clone()),
                 sourceHash: prev.and_then(|b| b.sourceHash.clone()).or_else(|| fallbackSrcHash.clone()),
-                chainHash: prev
-                    .map(|b| b.chainHash.clone())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| fallbackChainHash.clone()),
+                chainHash: if !fallbackChainHash.is_empty() {
+                    fallbackChainHash.clone()
+                } else {
+                    prev.map(|b| b.chainHash.clone()).unwrap_or_default()
+                },
                 faceIdOffset,
                 faceCount,
                 triCount: prev.map_or(0, |b| b.triCount),

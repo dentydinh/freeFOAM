@@ -768,10 +768,14 @@ impl FreeFoamApp {
         }
         extra.push(("cfFileRefCount".into(), cfg.cfFileRefinements.len().to_string()));
         for (i, fr) in cfg.cfFileRefinements.iter().enumerate() {
+            let kindStr = match fr.kind {
+                freeFOAMProtocol::rpc::CfFileRefinementKind::EdgeMesh => "edge",
+                freeFOAMProtocol::rpc::CfFileRefinementKind::SurfaceMesh => "surface",
+            };
             extra.push((
                 format!("cfFileRef_{i}"),
                 format!(
-                    "{}|{}|{}|{}",
+                    "{}|{}|{}|{}|{kindStr}",
                     sanitizeSolidName(&fr.name),
                     fr.filePath,
                     fr.cellSizeM,
@@ -854,6 +858,9 @@ impl FreeFoamApp {
         angleKey: &str,
         angleDeg: f64,
     ) -> bool {
+        if self.pendingMesherSpecAfterStl.is_some() {
+            return true;
+        }
         let angleChanged = match self.lastFeatureAngleByKey.get(angleKey) {
             Some(&prevAng) => (prevAng - angleDeg).abs() > 1e-3,
             None => true,

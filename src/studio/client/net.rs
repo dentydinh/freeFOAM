@@ -797,6 +797,11 @@ async fn bridgeLoop(
                                 }
                             }
                             if reqGen < cadBarrierC.load(std::sync::atomic::Ordering::Acquire) {
+                                emit(&ctx, &tx, NetEvent::CadLiveError {
+                                    opCode,
+                                    phase,
+                                    message: "superseded".into(),
+                                });
                                 continue;
                             }
                         }
@@ -805,6 +810,11 @@ async fn bridgeLoop(
                                 if phase == LivePhaseSpec::Update
                                     && reqGen < cadBarrierC.load(std::sync::atomic::Ordering::Acquire)
                                 {
+                                    emit(&ctx, &tx, NetEvent::CadLiveError {
+                                        opCode,
+                                        phase,
+                                        message: "superseded".into(),
+                                    });
                                     continue;
                                 }
                                 let chainHash = (!reply.chainHash.is_empty()).then_some(reply.chainHash);
