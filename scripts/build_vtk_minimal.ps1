@@ -63,8 +63,9 @@ $hasNinja = $null -ne (Get-Command ninja -ErrorAction SilentlyContinue)
 if ($hasNinja) {
     $cmakeArgs = @("-G", "Ninja") + $cmakeArgs
 } else {
-    $cmakeArgs += "-DCMAKE_CXX_FLAGS_RELEASE=/MD /O2 /Ob2 /DNDEBUG /MP"
-    $cmakeArgs += "-DCMAKE_C_FLAGS_RELEASE=/MD /O2 /Ob2 /DNDEBUG /MP"
+    $vtkSrcNative = [System.IO.Path]::GetFullPath($VtkSource).TrimEnd('\')
+    $cmakeArgs += "-DCMAKE_CXX_FLAGS_RELEASE=/MD /O2 /Ob2 /DNDEBUG /MP /d1trimfile:$vtkSrcNative"
+    $cmakeArgs += "-DCMAKE_C_FLAGS_RELEASE=/MD /O2 /Ob2 /DNDEBUG /MP /d1trimfile:$vtkSrcNative"
 }
 
 Write-Host "Configuring VTK Minimal Static Data-Only ($Jobs CPU threads)..."

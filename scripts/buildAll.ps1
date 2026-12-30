@@ -10,7 +10,26 @@ $root = Split-Path -Parent $PSScriptRoot
 $rustProfileDir = if ($Fast) { "releaseFast" } else { "release" }
 
 Push-Location $root
+$prevEncodedRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
 try {
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+    $cargoHome = $cargoHome.TrimEnd('\')
+    $userHome = $env:USERPROFILE.TrimEnd('\')
+    $rootNorm = $root.TrimEnd('\')
+    $rootPosix = $rootNorm.Replace('\', '/')
+    $cargoHomePosix = $cargoHome.Replace('\', '/')
+    $userHomePosix = $userHome.Replace('\', '/')
+    $rustFlagsList = @(
+        "-C", "prefer-dynamic",
+        "--remap-path-prefix=$cargoHome=/cargo",
+        "--remap-path-prefix=$cargoHomePosix=/cargo",
+        "--remap-path-prefix=$rootNorm=/src",
+        "--remap-path-prefix=$rootPosix=/src",
+        "--remap-path-prefix=$userHome=/home",
+        "--remap-path-prefix=$userHomePosix=/home",
+        "-C", "link-arg=/PDBALTPATH:%_PDB%"
+    )
+    $env:CARGO_ENCODED_RUSTFLAGS = ($rustFlagsList -join ([char]0x1F))
     $cargoArgs = @("build")
     if ($Fast) {
         $cargoArgs += @("--profile", "releaseFast")
@@ -24,6 +43,11 @@ try {
     & cargo @cargoArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
+    if ($null -eq $prevEncodedRustFlags) {
+        Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
+    } else {
+        $env:CARGO_ENCODED_RUSTFLAGS = $prevEncodedRustFlags
+    }
     Pop-Location
 }
 
@@ -93,6 +117,62 @@ foreach ($bin in $expectedEngineBins) {
     }
     Copy-Item -Path $srcPath -Destination (Join-Path $distEngine $bin) -Force
 }
+
+$distVtkDll = Join-Path $distEngine "freeFOAMVtk.dll"
+$pySanitize = @'
+import re, struct, sys
+
+def neutralPrefix(n, sep):
+    if n <= 1:
+        return sep[:n]
+    base = b"third_party"
+    if n - 1 == len(base):
+        return base + sep
+    if n - 1 > len(base):
+        extra = n - 1 - len(base)
+        if extra >= 4:
+            return b"src" + sep + b"_" * (extra - 4) + base + sep
+        return base + b"_" * extra + sep
+    return b"s" * (n - 1) + sep
+
+dllPath = sys.argv[1]
+with open(dllPath, "rb") as f:
+    data = bytearray(f.read())
+peOff = struct.unpack_from("<I", data, 0x3C)[0]
+if data[peOff:peOff + 4] != b"PE\x00\x00":
+    raise RuntimeError("Invalid PE signature")
+numSections = struct.unpack_from("<H", data, peOff + 6)[0]
+optHdrSize = struct.unpack_from("<H", data, peOff + 20)[0]
+secTable = peOff + 24 + optHdrSize
+rdataRange = None
+for i in range(numSections):
+    off = secTable + i * 40
+    secName = bytes(data[off:off + 8]).rstrip(b"\x00")
+    if secName == b".rdata":
+        rawSize = struct.unpack_from("<I", data, off + 16)[0]
+        rawPtr = struct.unpack_from("<I", data, off + 20)[0]
+        rdataRange = (rawPtr, rawPtr + rawSize)
+        break
+if rdataRange is None:
+    raise RuntimeError("Missing .rdata section")
+pat = re.compile(rb"[A-Za-z]:[\\/](?:[^\\/\x00\"<>|\r\n]{1,64}[\\/]){1,4}(?=VTK-[0-9.]+(?:[\\/-]))")
+start, end = rdataRange
+count = 0
+def repl(m):
+    global count
+    count += 1
+    raw = m.group(0)
+    return neutralPrefix(len(raw), raw[-1:])
+sliceBytes = bytes(data[start:end])
+newSlice = pat.sub(repl, sliceBytes)
+if count > 0:
+    data[start:end] = newSlice
+    with open(dllPath, "wb") as f:
+        f.write(data)
+print(f"VTK_RDATA_PATHS_NORMALIZED={count}")
+'@
+$pySanitize | python - $distVtkDll
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $srcThirdParty = Join-Path $engineRelease "thirdParty"
 if (-not (Test-Path $srcThirdParty)) {

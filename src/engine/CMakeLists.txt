@@ -50,8 +50,16 @@ function(ffApplyCommonOptions targetName)
         )
     endif()
     if(MSVC)
-        target_compile_options(${targetName} PRIVATE /W3 /EHsc /MP)
-        target_link_options(${targetName} PRIVATE $<$<CONFIG:Release>:/OPT:REF /OPT:ICF>)
+        get_filename_component(FF_TRIM_WORKSPACE_RAW "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+        file(TO_NATIVE_PATH "${FF_TRIM_WORKSPACE_RAW}" FF_TRIM_WORKSPACE)
+        get_filename_component(FF_TRIM_SDK_RAW "${SMLIB_ROOT}/../.." ABSOLUTE)
+        file(TO_NATIVE_PATH "${FF_TRIM_SDK_RAW}" FF_TRIM_SDK)
+        target_compile_options(${targetName} PRIVATE
+            /W3 /EHsc /MP
+            "/d1trimfile:${FF_TRIM_WORKSPACE}"
+            "/d1trimfile:${FF_TRIM_SDK}"
+        )
+        target_link_options(${targetName} PRIVATE $<$<CONFIG:Release>:/OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%>)
     else()
         target_compile_options(${targetName} PRIVATE -Wall -fvisibility=hidden -ffunction-sections -fdata-sections)
         target_link_options(${targetName} PRIVATE -Wl,--gc-sections)
