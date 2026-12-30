@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const AUDIT_SCENES: [&str; 78] = [
+const AUDIT_SCENES: [&str; 81] = [
     "01_main_dark_mesh_tree",
     "02_palette_cad",
     "03_palette_mesh",
@@ -98,6 +98,9 @@ const AUDIT_SCENES: [&str; 78] = [
     "82_p64_case_flyout_flush_light",
     "83_p66_wsl_console_light_ansi",
     "84_p66_wsl_console_dark_ansi",
+    "85_showcase_named_patch_dialog",
+    "86_showcase_mesh_slice_checkmesh",
+    "87_showcase_residuals_monitor",
 ];
 
 pub struct UiAuditRunner {
@@ -106,6 +109,7 @@ pub struct UiAuditRunner {
     step: usize,
     configuredStep: Option<usize>,
     settleFrames: u8,
+    sliceRequested: bool,
     pending: Option<Arc<AtomicBool>>,
     originalDark: bool,
     done: bool,
@@ -145,6 +149,7 @@ impl UiAuditRunner {
             step: 0,
             configuredStep: None,
             settleFrames: 0,
+            sliceRequested: false,
             pending: None,
             originalDark,
             done: false,
@@ -168,6 +173,114 @@ fn writeColorImagePng(path: &Path, img: &ColorImage) -> Result<(), String> {
     writer.write_image_data(&rgba).map_err(|e| e.to_string())
 }
 
+fn formatShowcaseCheckMeshAnsi(logPath: &Path) -> String {
+    let mut out = String::from(
+        "\x1b[1;32mfreeFOAM\x1b[0m$ \x1b[1;36mcheckMesh -allGeometry -allTopology\x1b[0m\r\n",
+    );
+    let Ok(content) = fs::read_to_string(logPath) else {
+        out.push_str("\x1b[33m[log.checkMesh not found]\x1b[0m\r\n");
+        return out;
+    };
+    let mut kept = Vec::new();
+    for rawLine in content.lines() {
+        let line = rawLine.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let isKey = line.starts_with("cells:")
+            || line.starts_with("Max aspect ratio")
+            || line.starts_with("Mesh non-orthogonality")
+            || line.starts_with("Max skewness")
+            || line.contains("Mesh OK.");
+        if isKey {
+            kept.push(line.to_string());
+        }
+    }
+    let startIdx = kept.len().saturating_sub(6);
+    for line in &kept[startIdx..] {
+        if line.contains("Mesh OK.") {
+            out.push_str(&format!("\x1b[1;32m{line}\x1b[0m\r\n"));
+        } else if line.contains("Failed ") || line.contains("***") {
+            out.push_str(&format!("\x1b[1;33m{line}\x1b[0m\r\n"));
+        } else if line.starts_with("Checking ") || line.starts_with("Mesh stats") {
+            out.push_str(&format!("\x1b[1;36m{line}\x1b[0m\r\n"));
+        } else {
+            out.push_str(&format!("{line}\r\n"));
+        }
+    }
+    out
+}
+
+fn loadSolverInfoTelemetry(
+    datPath: &Path,
+    telemetry: &mut Vec<freeFOAMProtocol::TelemetrySample>,
+) {
+    let Ok(content) = fs::read_to_string(datPath) else {
+        return;
+    };
+    let mut colIndex: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    let mut fieldNames: Vec<String> = Vec::new();
+    for rawLine in content.lines() {
+        let trimmed = rawLine.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix('#') {
+            let cols: Vec<&str> = rest.split_whitespace().collect();
+            if cols.first().copied() == Some("Time") {
+                colIndex.clear();
+                fieldNames.clear();
+                for (idx, col) in cols.iter().enumerate() {
+                    colIndex.insert((*col).to_string(), idx);
+                    if let Some(base) = col.strip_suffix("_initial") {
+                        fieldNames.push(base.to_string());
+                    }
+                }
+            }
+            continue;
+        }
+        if fieldNames.is_empty() {
+            continue;
+        }
+        let toks: Vec<&str> = trimmed.split_whitespace().collect();
+        let Some(iterVal) = toks.first().and_then(|s| s.parse::<f64>().ok()) else {
+            continue;
+        };
+        let mut residuals = Vec::new();
+        for fname in &fieldNames {
+            let initKey = format!("{fname}_initial");
+            let finalKey = format!("{fname}_final");
+            let initVal = colIndex
+                .get(&initKey)
+                .and_then(|&i| toks.get(i))
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|v| v.is_finite() && *v > 0.0);
+            let Some(initial) = initVal else {
+                continue;
+            };
+            let finalVal = colIndex
+                .get(&finalKey)
+                .and_then(|&i| toks.get(i))
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .unwrap_or(initial);
+            residuals.push(freeFOAMProtocol::ResidualEntryDto {
+                field: fname.clone(),
+                initial,
+                finalVal,
+            });
+        }
+        if !residuals.is_empty() {
+            telemetry.push(freeFOAMProtocol::TelemetrySample {
+                iteration: iterVal,
+                residuals,
+                ..freeFOAMProtocol::TelemetrySample::default()
+            });
+        }
+    }
+}
+
 impl FreeFoamApp {
     fn resetAuditOverlays(&mut self) {
         self.fileMenuOpen = false;
@@ -188,6 +301,10 @@ impl FreeFoamApp {
         self.showCalculatorsWin = false;
         self.showPlotWin = false;
         self.showCaseBrowser = false;
+        self.quickNamedPatch.open = false;
+        self.section.enabled = false;
+        self.wslConsole.expanded = false;
+        self.showPtyBar = false;
         self.engineErrors.clear();
         self.errorToastUntil = None;
         self.cadTool.resetToSelect();
@@ -1614,8 +1731,138 @@ impl FreeFoamApp {
                 ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(1440.0, 880.0)));
                 10
             }
+            78 => {
+                self.settings.darkMode = true;
+                self.solverRunning = false;
+                self.meshDiskOutdated = false;
+                if let Some(tc) = std::env::var_os("FREEFOAM_AUDIT_TEST_CASE").map(PathBuf::from)
+                    && tc.is_dir()
+                {
+                    self.openLocalCaseDir(tc);
+                }
+                let (mn, mx) = self.activeFitBbox();
+                self.camera.fitBbox(mn, mx);
+                if self.namedGroups.is_empty() && self.patches.len() == 7 {
+                    self.populateShowcaseNamedGroups();
+                }
+                self.quickNamedPatch.open = true;
+                self.quickNamedPatch.name = "inlet".into();
+                self.quickNamedPatch.roleId = "inlet".into();
+                self.quickNamedPatch.roleLockedByUser = true;
+                self.quickNamedPatch.focusRequested = true;
+                self.wslConsole.expanded = false;
+                self.showPtyBar = false;
+                self.treeState.geomOpen = true;
+                self.treeState.physicsOpen = true;
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(1440.0, 880.0)));
+                25
+            }
+            79 => {
+                self.settings.darkMode = true;
+                self.solverRunning = false;
+                self.meshDiskOutdated = false;
+                if let Some(tc) = std::env::var_os("FREEFOAM_AUDIT_TEST_CASE").map(PathBuf::from)
+                    && tc.is_dir()
+                {
+                    self.openLocalCaseDir(tc.clone());
+                    self.meshLoadPending = true;
+                    self.showSkinMesh = true;
+                    self.showCad = false;
+                    self.skinWireframeOnly = false;
+                    self.displayMode = freeFOAMGpu::DisplayMode::ShadedWithEdges;
+                    self.section.enabled = true;
+                    self.section.normal = [0.0, 0.0, 1.0];
+                    self.section.offset = 0.0;
+                    self.section.flip = false;
+                    self.crinkleMode = true;
+                    self.net.send(crate::net::NetCmd::MeshLoad {
+                        path: tc.display().to_string(),
+                        caseType: "auto".into(),
+                    });
+                    self.showPtyBar = true;
+                    self.wslConsole.expanded = true;
+                    self.wslConsole.collapsedLines = 7;
+                    self.wslConsole.clearScreenAndHome();
+                    let ansiLog = formatShowcaseCheckMeshAnsi(&tc.join("log.checkMesh"));
+                    self.wslConsole.pushPtyBytes(ansiLog.as_bytes());
+                }
+                self.treeState.geomOpen = false;
+                self.treeState.meshOpen = true;
+                self.treeState.physicsOpen = false;
+                self.treeState.solveCtrlOpen = false;
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(1440.0, 880.0)));
+                120
+            }
+            80 => {
+                self.settings.darkMode = true;
+                self.solverRunning = false;
+                self.meshDiskOutdated = false;
+                self.telemetry.clear();
+                if let Some(tc) = std::env::var_os("FREEFOAM_AUDIT_TEST_CASE").map(PathBuf::from)
+                    && tc.is_dir()
+                {
+                    self.openLocalCaseDir(tc.clone());
+                    let (mn, mx) = self.activeFitBbox();
+                    self.camera.fitBbox(mn, mx);
+                    loadSolverInfoTelemetry(&tc.join("postProcessing/solverInfo/0/solverInfo.dat"), &mut self.telemetry);
+                }
+                self.plotTab = crate::ui::bottomDock::PlotTab::Residuals;
+                self.plotState.selectedMonitor = "Residuals".into();
+                self.plotState.canvasTint = crate::ui::bottomDock::PlotCanvasTint::MatteGray;
+                self.plotState.autoFollow = true;
+                self.showPlotWin = true;
+                self.popupBringToFront = Some("residuals_monitor");
+                self.wslConsole.expanded = false;
+                self.showPtyBar = false;
+                self.treeState.geomOpen = true;
+                self.treeState.solveCtrlOpen = true;
+                self.treeState.runOpen = true;
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(1440.0, 880.0)));
+                25
+            }
             _ => 2,
         }
+    }
+
+    fn populateShowcaseNamedGroups(&mut self) {
+        let outletColor = self
+            .schema
+            .role("outlet")
+            .map(|r| r.color)
+            .unwrap_or([220, 84, 68, 255]);
+        let wallColor = self
+            .schema
+            .role("wall")
+            .map(|r| r.color)
+            .unwrap_or([128, 138, 152, 255]);
+        self.namedGroups = vec![
+            NamedPatchGroup {
+                id: 1,
+                name: "outlet".into(),
+                roleId: "outlet".into(),
+                faceIds: [1].into_iter().collect(),
+                faceSignatures: Vec::new(),
+                color: outletColor,
+                visible: true,
+                suppressed: false,
+                fieldBcs: Default::default(),
+            },
+            NamedPatchGroup {
+                id: 2,
+                name: "wall".into(),
+                roleId: "wall".into(),
+                faceIds: [2, 3, 4, 5, 6].into_iter().collect(),
+                faceSignatures: Vec::new(),
+                color: wallColor,
+                visible: true,
+                suppressed: false,
+                fieldBcs: Default::default(),
+            },
+        ];
+        self.selectedFace = 7;
+        self.selectedFaces.clear();
+        self.selectedFaces.insert(7);
+        self.syncPaletteToGpu();
     }
 
     pub(super) fn tickUiAudit(&mut self, ctx: &egui::Context) {
@@ -1653,10 +1900,45 @@ impl FreeFoamApp {
         };
 
         if runner.configuredStep != Some(sceneIdx) {
+            runner.sliceRequested = false;
             runner.settleFrames = self.applyAuditScene(ctx, sceneIdx);
             runner.configuredStep = Some(sceneIdx);
             self.uiAudit = Some(runner);
             return;
+        }
+
+        if sceneIdx == 78 && self.patches.len() == 7 {
+            if self.namedGroups.is_empty() {
+                self.populateShowcaseNamedGroups();
+            }
+            if self.selectedFace != 7 || self.selectedFaces.len() != 1 || !self.selectedFaces.contains(&7) {
+                self.selectedFace = 7;
+                self.selectedFaces.clear();
+                self.selectedFaces.insert(7);
+                self.syncPaletteToGpu();
+            }
+        }
+        if sceneIdx == 79 && self.engineMeshLoaded && self.section.enabled && !runner.sliceRequested {
+            self.showCad = false;
+            self.showSkinMesh = true;
+            self.skinWireframeOnly = false;
+            self.displayMode = freeFOAMGpu::DisplayMode::ShadedWithEdges;
+            self.section.normal = [0.0, 0.0, 1.0];
+            self.section.flip = false;
+            self.crinkleMode = true;
+            self.camera.fitBbox([0.10, -0.055, -0.055], [0.70, 0.055, 0.055]);
+            self.camera.target[2] -= 0.05;
+            self.recomputeSectionSlice();
+            runner.sliceRequested = true;
+        }
+        if sceneIdx == 79
+            && runner.settleFrames == 2
+            && let Some(tc) = std::env::var_os("FREEFOAM_AUDIT_TEST_CASE").map(PathBuf::from)
+            && tc.is_dir()
+        {
+            self.wslConsole.clearScreenAndHome();
+            let ansiLog = formatShowcaseCheckMeshAnsi(&tc.join("log.checkMesh"));
+            self.wslConsole.pushPtyBytes(ansiLog.as_bytes());
         }
 
         if runner.settleFrames > 0 {

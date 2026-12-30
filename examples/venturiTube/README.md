@@ -30,26 +30,27 @@ Complete reproducible validation case created **100% inside freeFOAM Studio v0.1
 
 ![Step 2: 3D Revolved B-Rep Solid in freeFOAM Studio](../../docs/images/examples/venturiTube/02_studio_cad_revolve.png)
 
-### Step 3 — Named Boundary Patches & Watertight STL Export
-Faces tagged into 3 patches (`inlet`: `x = 0`, `outlet`: `x = 0.90 m`, `wall`: 5 revolved wall surfaces) and exported to `constant/triSurface/venturiTube.stl`.
+### Step 3 — Named Boundary Patches & Watertight STL Export (`freeFOAM Studio`)
+Faces tagged via the **Named Patch** dialog (`inlet`: `x = 0`, `outlet`: `x = 0.90 m`, `wall`: 5 revolved wall surfaces) and exported to `constant/triSurface/venturiTube.stl`.
 
-![Step 3: Named Boundary Patches](../../docs/images/examples/venturiTube/03_named_patches_3d.png)
+![Step 3: Named Patch Dialog in freeFOAM Studio](../../docs/images/examples/venturiTube/03_named_patches_3d.png)
 
-### Step 4 — `cfMesh` + `improveMeshQuality` + `checkMesh -allGeometry -allTopology`
+### Step 4 — `cfMesh` Crinkle Mesh Slice & `checkMesh -allGeometry -allTopology` (`freeFOAM Studio`)
 Generated with `maxCellSize = 8 mm`, `boundaryCellSize = 4 mm` (exact `2¹` octree ratio), `keepCellsIntersectingBoundary = 0`, and `3` prism boundary layers (`thicknessRatio = 1.2`, `maxFirstLayerThickness = 1 mm`) on `wall`.
 
 | Mesh Metric | Result |
 | :--- | :--- |
 | **Total Cells / Points / Faces** | `135,784` cells · `147,736` points · `419,164` faces |
 | **Boundary Faces (`inlet` / `outlet` / `wall`)** | `856` / `856` / `18,472` |
+| **Max Non-Orthogonality (Max / Avg)** | `36.98°` / `6.48°` |
 | **Max Aspect Ratio / Max Skewness** | `5.884` / `1.767` |
 | **`checkMesh -allGeometry -allTopology`** | **`Mesh OK.` (`0` failed checks)** |
 
-![Step 4: cfMesh Throat Cross-Section and Wall Boundary Layers](../../docs/images/examples/venturiTube/04_cfmesh_throat_layers.png)
+![Step 4: Crinkle Mesh Slice and checkMesh OK in freeFOAM Studio](../../docs/images/examples/venturiTube/04_cfmesh_throat_layers.png)
 
-### Step 5 — OpenFOAM v2412 `simpleFoam` Convergence (`600` Iterations)
+### Step 5 — OpenFOAM v2412 `simpleFoam` Residuals Monitor (`freeFOAM Studio`)
 
-![Step 5: Solver Residual Convergence](../../docs/images/examples/venturiTube/05_simplefoam_residuals.png)
+![Step 5: Solver Residuals Monitor in freeFOAM Studio](../../docs/images/examples/venturiTube/05_simplefoam_residuals.png)
 
 ---
 
