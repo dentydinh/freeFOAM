@@ -579,8 +579,8 @@ std::string makeExtrudeMeshDict(const std::map<std::string, std::string>& ex) {
         oss << "extrudeModel wedge;\n"
             << "nLayers 1;\n"
             << "expansionRatio 1.0;\n"
-            << "wedgeCoeffs\n{\n"
-            << "    axisPt (" << ax << " " << ay << " " << az << ");\n"
+            << "sectorCoeffs\n{\n"
+            << "    point (" << ax << " " << ay << " " << az << ");\n"
             << "    axis (" << dx << " " << dy << " " << dz << ");\n"
             << "    angle " << wedgeAng << ";\n"
             << "}\n";
@@ -724,7 +724,7 @@ std::string makeCfMeshDict(
             if (kind == "box") {
                 anisoRef << "        centre (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n"
                          << "        lengthX " << len[0] << ";\n        lengthY " << len[1] << ";\n        lengthZ " << len[2] << ";\n"
-                         << "        scalingX " << sc[0] << ";\n        scalingY " << sc[1] << ";\n        scalingZ " << sc[2] << ";\n";
+                         << "        scaleX " << sc[0] << ";\n        scaleY " << sc[1] << ";\n        scaleZ " << sc[2] << ";\n";
             } else {
                 anisoRef << "        origin (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n"
                          << "        normal (" << p1[0] << " " << p1[1] << " " << p1[2] << ");\n"
@@ -758,7 +758,7 @@ std::string makeCfMeshDict(
             objRef << "    }\n";
             hasObjRef = true;
         }
-        if (zRole == "cellZone" && (kind == "box" || kind == "sphere" || kind == "cone")) {
+        if (zRole == "cellZone" && (kind == "box" || kind == "sphere" || kind == "cone" || kind == "hollowCone")) {
             hasTopo = true;
             topoActions << "    {\n        name " << name << "Set;\n        type cellSet;\n        action new;\n";
             if (kind == "box") {
@@ -766,9 +766,11 @@ std::string makeCfMeshDict(
                             << (p0[0] - len[0] * 0.5) << " " << (p0[1] - len[1] * 0.5) << " " << (p0[2] - len[2] * 0.5) << ") ("
                             << (p0[0] + len[0] * 0.5) << " " << (p0[1] + len[1] * 0.5) << " " << (p0[2] + len[2] * 0.5) << ");\n";
             } else if (kind == "sphere") {
-                topoActions << "        source sphereToCell;\n        centre (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n        radius " << r0 << ";\n";
+                topoActions << "        source sphereToCell;\n        origin (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n        radius " << r0 << ";\n";
+            } else if (kind == "hollowCone") {
+                topoActions << "        source cylinderToCell;\n        point1 (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n        point2 (" << p1[0] << " " << p1[1] << " " << p1[2] << ");\n        radius " << std::max(r0, r1) << ";\n        innerRadius " << std::max(r0i, r1i) << ";\n";
             } else {
-                topoActions << "        source cylinderToCell;\n        p1 (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n        p2 (" << p1[0] << " " << p1[1] << " " << p1[2] << ");\n        radius " << std::max(r0, r1) << ";\n";
+                topoActions << "        source cylinderToCell;\n        point1 (" << p0[0] << " " << p0[1] << " " << p0[2] << ");\n        point2 (" << p1[0] << " " << p1[1] << " " << p1[2] << ");\n        radius " << std::max(r0, r1) << ";\n";
             }
             topoActions << "    }\n    {\n        name " << name << ";\n        type cellZoneSet;\n        action new;\n        source setToCellZone;\n        set " << name << "Set;\n    }\n";
         }
@@ -784,18 +786,38 @@ std::string makeCfMeshDict(
 
     const int fileRefCount = std::max(0, getInt(ex, "cfFileRefCount", 0));
     if (fileRefCount > 0) {
-        oss << "\nsurfaceMeshRefinement\n{\n";
+        std::ostringstream surfFileRef;
+        std::ostringstream edgeFileRef;
+        bool hasSurfFileRef = false;
+        bool hasEdgeFileRef = false;
         for (int i = 0; i < fileRefCount; ++i) {
             const auto p = splitChar(getStr(ex, ("cfFileRef_" + std::to_string(i)).c_str(), ""), '|');
             if (p.size() >= 4 && !p[0].empty()) {
-                oss << "    " << sanitizeIdent(p[0]) << "\n    {\n"
-                    << "        surfaceFile \"constant/triSurface/" << p[1] << "\";\n"
-                    << "        cellSize " << std::max(1e-5, std::atof(p[2].c_str())) << ";\n"
-                    << "        refinementThickness " << std::max(0.0, std::atof(p[3].c_str())) << ";\n"
-                    << "    }\n";
+                const std::string kind = (p.size() >= 5 && p[4] == "edge") ? "edge" : "surface";
+                const std::string& rawPath = p[1];
+                const bool hasPrefix = rawPath.rfind("constant/", 0) == 0 ||
+                    rawPath.rfind("/", 0) == 0 ||
+                    rawPath.find(":/") != std::string::npos;
+                const std::string normPath = hasPrefix ? rawPath : ("constant/triSurface/" + rawPath);
+                if (kind == "edge") {
+                    edgeFileRef << "    " << sanitizeIdent(p[0]) << "\n    {\n"
+                                << "        edgeFile \"" << normPath << "\";\n"
+                                << "        cellSize " << std::max(1e-5, std::atof(p[2].c_str())) << ";\n"
+                                << "        refinementThickness " << std::max(0.0, std::atof(p[3].c_str())) << ";\n"
+                                << "    }\n";
+                    hasEdgeFileRef = true;
+                } else {
+                    surfFileRef << "    " << sanitizeIdent(p[0]) << "\n    {\n"
+                                << "        surfaceFile \"" << normPath << "\";\n"
+                                << "        cellSize " << std::max(1e-5, std::atof(p[2].c_str())) << ";\n"
+                                << "        refinementThickness " << std::max(0.0, std::atof(p[3].c_str())) << ";\n"
+                                << "    }\n";
+                    hasSurfFileRef = true;
+                }
             }
         }
-        oss << "}\n";
+        if (hasSurfFileRef) oss << "\nsurfaceMeshRefinement\n{\n" << surfFileRef.str() << "}\n";
+        if (hasEdgeFileRef) oss << "\nedgeMeshRefinement\n{\n" << edgeFileRef.str() << "}\n";
     }
 
     if (doLayers && (spec.nSurfaceLayers > 0 || hasPatchLayers)) {
