@@ -12,51 +12,12 @@
 
 namespace ff {
 
-struct NamedPatchStlSpec {
-    std::string name;
-    std::vector<uint32_t> faceIds;
-};
-
 struct StlTri {
     Eigen::Vector3d n;
     Eigen::Vector3d p0;
     Eigen::Vector3d p1;
     Eigen::Vector3d p2;
 };
-
-static std::vector<NamedPatchStlSpec> parsePatchSpec(const std::string& spec) {
-    std::vector<NamedPatchStlSpec> out;
-    size_t pos = 0;
-    while (pos < spec.size()) {
-        size_t end = spec.find(';', pos);
-        if (end == std::string::npos) end = spec.size();
-        const std::string tok = spec.substr(pos, end - pos);
-        pos = end + 1;
-        const size_t eq = tok.find('=');
-        if (eq == std::string::npos || eq == 0) continue;
-        NamedPatchStlSpec item;
-        item.name = ff::trimStr(tok.substr(0, eq));
-        if (item.name.empty()) continue;
-        const std::string ids = tok.substr(eq + 1);
-        size_t p2 = 0;
-        while (p2 < ids.size()) {
-            size_t c = ids.find(',', p2);
-            if (c == std::string::npos) c = ids.size();
-            const std::string num = ff::trimStr(ids.substr(p2, c - p2));
-            p2 = c + 1;
-            if (!num.empty()) {
-                try {
-                    item.faceIds.push_back(static_cast<uint32_t>(std::stoul(num)));
-                } catch (...) {
-                }
-            }
-        }
-        if (!item.faceIds.empty()) {
-            out.push_back(std::move(item));
-        }
-    }
-    return out;
-}
 
 static void writeStlFacet(std::ofstream& ofs, const StlTri& t) {
     ofs << "  facet normal " << ff::formatCleanDouble(t.n.x()) << ' '
@@ -183,7 +144,7 @@ bool SmlibSession::Impl::exportNamedStlLocked(
         return false;
     }
 
-    const auto groups = parsePatchSpec(patchSpec);
+    const auto groups = ff::modeling::parsePatchSpec(patchSpec);
     std::unordered_set<uint32_t> assigned;
     for (const auto& g : groups) {
         ofs << "solid " << g.name << "\n";

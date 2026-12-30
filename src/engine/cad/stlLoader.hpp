@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -141,7 +142,7 @@ inline bool parseSingleStlFile(
         return false;
     }
 
-    const std::string fileStem = pathFromUtf8(path).stem().string();
+    const std::string fileStem = pathToUtf8(pathFromUtf8(path).stem());
     const std::string fallbackName = fileStem.empty() ? "stlBody" : fileStem;
 
     uint32_t binTris = 0;
@@ -189,9 +190,18 @@ inline bool parseSingleStlFile(
         }
 
         if (trimmed.rfind("vertex", 0) == 0 && (trimmed.size() > 6 && (trimmed[6] == ' ' || trimmed[6] == '\t'))) {
-            std::istringstream vss(trimmed.substr(6));
-            Eigen::Vector3f v = Eigen::Vector3f::Zero();
-            if (vss >> v.x() >> v.y() >> v.z()) {
+            const char* p = trimmed.c_str() + 6;
+            char* endPtr = nullptr;
+            const float vx = std::strtof(p, &endPtr);
+            bool ok = (endPtr != p);
+            p = endPtr;
+            const float vy = ok ? std::strtof(p, &endPtr) : 0.0f;
+            ok = ok && (endPtr != p);
+            p = endPtr;
+            const float vz = ok ? std::strtof(p, &endPtr) : 0.0f;
+            ok = ok && (endPtr != p);
+            if (ok) {
+                const Eigen::Vector3f v(vx, vy, vz);
                 if (currentSolid == UINT32_MAX) {
                     currentSolid = static_cast<uint32_t>(acc.solidNames.size());
                     acc.solidNames.push_back(fallbackName);

@@ -631,33 +631,37 @@ inline void simplifyBrepSafe(SmBrep* brep) {
 
 inline void canonicalizeImportedBrep(std::shared_ptr<SmBrep>& brepOwner) {
     if (!brepOwner) return;
-    Eigen::AlignedBox3d bb;
+    Eigen::AlignedBox3d baseBb;
+    const bool hasBaseBb = brepBoundingBox(brepOwner.get(), baseBb) && !baseBb.isEmpty();
+    const double baseSpan = hasBaseBb ? baseBb.diagonal().norm() : 0.0;
     SmBoolean baseWasSolid = FALSE;
     ff::seh::guardStatus([&] {
         return SmApiBrepIsManifoldSolid(brepOwner.get(), baseWasSolid);
     });
-    const auto baseDiag = computeBrepDiag(brepOwner.get());
+    const auto baseDiag = computeBrepTopologyDiag(brepOwner.get());
     auto acceptCandidate = [&](std::unique_ptr<SmBrep>& cand) -> bool {
         if (!cand) return false;
-        const auto afterDiag = computeBrepDiag(cand.get());
+        const auto afterDiag = computeBrepTopologyDiag(cand.get());
         if (afterDiag.faceCount == 0) return false;
         if (baseWasSolid == TRUE && (!afterDiag.isSolid || afterDiag.openEdgeCount > baseDiag.openEdgeCount)) {
             return false;
         }
-        if (baseDiag.volumeM3 > 1e-12) {
-            const double relVolDiff = std::abs(afterDiag.volumeM3 - baseDiag.volumeM3) / baseDiag.volumeM3;
-            if (!std::isfinite(relVolDiff) || relVolDiff > 1e-3) {
+        if (hasBaseBb && baseSpan > kZeroEps) {
+            Eigen::AlignedBox3d afterBb;
+            if (!brepBoundingBox(cand.get(), afterBb) || afterBb.isEmpty()) {
+                return false;
+            }
+            const double afterSpan = afterBb.diagonal().norm();
+            const double relSpanDiff = std::abs(afterSpan - baseSpan) / baseSpan;
+            if (!std::isfinite(relSpanDiff) || relSpanDiff > 1e-3) {
                 return false;
             }
         }
         return true;
     };
     auto setSize = [&](SmBrep* b) {
-        if (brepBoundingBox(b, bb) && !bb.isEmpty()) {
-            const double diag = bb.diagonal().norm();
-            if (std::isfinite(diag) && diag > kZeroEps) {
-                SmTol::SetModelSizeEstimate(*b, diag);
-            }
+        if (hasBaseBb && baseSpan > kZeroEps) {
+            SmTol::SetModelSizeEstimate(*b, baseSpan);
         }
     };
     auto work = cloneBrep(brepOwner.get());

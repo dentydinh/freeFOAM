@@ -671,6 +671,13 @@ struct SmlibSession::Impl {
     std::thread ioThread_;
     std::vector<std::unique_ptr<SmPolyBrep>> polyStlShells_;
     std::string activeStlPath_;
+    std::vector<std::string> activeStlPaths_;
+    double activeStlScale_ = 1.0;
+    double activeStlFeatureAngleDeg_ = 30.0;
+    bool activeStlKeepSolids_ = true;
+    std::string activeStlOriginMode_;
 };
+
+bool buildPolyBrepFromCadm(const CadmMeshData& mesh, std::unique_ptr<SmPolyBrep>& outPoly);
 
 }

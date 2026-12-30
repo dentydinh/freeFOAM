@@ -24,6 +24,7 @@
 #include <tuple>
 
 #ifdef FREEFOAM_WITH_VTK
+#include <vtkCell.h>
 #include <vtkCellArray.h>
 #include <vtkCellData.h>
 #include <vtkCellDataToPointData.h>
@@ -31,9 +32,11 @@
 #include <vtkCompositeDataSet.h>
 #include <vtkDataArray.h>
 #include <vtkDataSet.h>
+#include <vtkDoubleArray.h>
 #include <vtkExtractGeometry.h>
 #include <vtkFLUENTReader.h>
 #include <vtkFeatureEdges.h>
+#include <vtkGenericCell.h>
 #include <vtkGenericDataObjectReader.h>
 #include <vtkGeometryFilter.h>
 #include <vtkIdList.h>
@@ -1527,6 +1530,8 @@ bool VtkMeshSession::computeQuality(
     }
 
     const std::string m = lower_str(metric);
+    const bool isNonOrtho = (m == "nonortho");
+    const bool lowerIsWorse = (m == "jacobian" || m == "volume" || m == "scaledjacobian");
     out_qstats = QualityStats{};
     out_qstats.metric = metric;
     out_qstats.minVal = std::numeric_limits<double>::infinity();
@@ -1535,8 +1540,99 @@ bool VtkMeshSession::computeQuality(
     std::vector<double> all_vals;
     CadmMeshData cadm;
     cadm.chunkId = 103;
+    constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
 
     for_each_dataset(impl_->volume_data, [&](vtkDataSet* ds) {
+        if (!ds) return;
+        const vtkIdType nCells = ds->GetNumberOfCells();
+        if (nCells <= 0) return;
+
+        if (isNonOrtho) {
+            std::vector<Eigen::Vector3d> centers(static_cast<size_t>(nCells), Eigen::Vector3d::Zero());
+            vtkNew<vtkIdList> ptIds;
+            for (vtkIdType cid = 0; cid < nCells; ++cid) {
+                ds->GetCellPoints(cid, ptIds);
+                const vtkIdType np = ptIds->GetNumberOfIds();
+                if (np <= 0) continue;
+                Eigen::Vector3d c = Eigen::Vector3d::Zero();
+                for (vtkIdType k = 0; k < np; ++k) {
+                    double p[3] = {0.0, 0.0, 0.0};
+                    ds->GetPoint(ptIds->GetId(k), p);
+                    c.x() += p[0];
+                    c.y() += p[1];
+                    c.z() += p[2];
+                }
+                centers[static_cast<size_t>(cid)] = c / static_cast<double>(np);
+            }
+
+            vtkNew<vtkDoubleArray> qarr;
+            qarr->SetName("Quality");
+            qarr->SetNumberOfComponents(1);
+            qarr->SetNumberOfTuples(nCells);
+
+            vtkNew<vtkGenericCell> cell;
+            vtkNew<vtkIdList> neighbors;
+            for (vtkIdType cid = 0; cid < nCells; ++cid) {
+                ds->GetCell(cid, cell);
+                const int nFaces = cell->GetNumberOfFaces();
+                double maxAngleDeg = 0.0;
+                const Eigen::Vector3d& c0 = centers[static_cast<size_t>(cid)];
+                for (int f = 0; f < nFaces; ++f) {
+                    vtkCell* face = cell->GetFace(f);
+                    if (!face) continue;
+                    vtkIdList* fPts = face->GetPointIds();
+                    const vtkIdType nfp = fPts ? fPts->GetNumberOfIds() : 0;
+                    if (nfp < 3) continue;
+                    neighbors->Reset();
+                    ds->GetCellNeighbors(cid, fPts, neighbors);
+                    const vtkIdType nn = neighbors->GetNumberOfIds();
+                    if (nn <= 0) continue;
+                    Eigen::Vector3d fNormal = Eigen::Vector3d::Zero();
+                    for (vtkIdType k = 0; k < nfp; ++k) {
+                        double pA[3] = {0.0, 0.0, 0.0};
+                        double pB[3] = {0.0, 0.0, 0.0};
+                        ds->GetPoint(fPts->GetId(k), pA);
+                        ds->GetPoint(fPts->GetId((k + 1) % nfp), pB);
+                        fNormal.x() += (pA[1] - pB[1]) * (pA[2] + pB[2]);
+                        fNormal.y() += (pA[2] - pB[2]) * (pA[0] + pB[0]);
+                        fNormal.z() += (pA[0] - pB[0]) * (pA[1] + pB[1]);
+                    }
+                    const double nLen = fNormal.norm();
+                    if (!std::isfinite(nLen) || nLen < 1e-18) continue;
+                    fNormal /= nLen;
+                    for (vtkIdType j = 0; j < nn; ++j) {
+                        const vtkIdType nid = neighbors->GetId(j);
+                        if (nid < 0 || nid >= nCells) continue;
+                        const Eigen::Vector3d d = centers[static_cast<size_t>(nid)] - c0;
+                        const double dLen = d.norm();
+                        if (!std::isfinite(dLen) || dLen < 1e-18) continue;
+                        const double cosTheta = std::clamp(std::abs(fNormal.dot(d / dLen)), 0.0, 1.0);
+                        const double angleDeg = std::acos(cosTheta) * kRadToDeg;
+                        if (std::isfinite(angleDeg) && angleDeg > maxAngleDeg) {
+                            maxAngleDeg = angleDeg;
+                        }
+                    }
+                }
+                qarr->SetValue(cid, maxAngleDeg);
+                out_qstats.minVal = std::min(out_qstats.minVal, maxAngleDeg);
+                out_qstats.maxVal = std::max(out_qstats.maxVal, maxAngleDeg);
+                sum += maxAngleDeg;
+                ++out_qstats.totalCells;
+                if (threshold > 0.0 && maxAngleDeg > threshold) ++out_qstats.badCells;
+                all_vals.push_back(maxAngleDeg);
+            }
+
+            vtkSmartPointer<vtkDataSet> qds;
+            qds.TakeReference(ds->NewInstance());
+            qds->ShallowCopy(ds);
+            qds->GetCellData()->AddArray(qarr);
+            vtkNew<vtkGeometryFilter> gf;
+            gf->SetInputData(qds);
+            gf->Update();
+            append_polydata_to_cadm(gf->GetOutput(), cadm, 1, true, true, "Quality");
+            return;
+        }
+
         vtkNew<vtkMeshQuality> mq;
         mq->SetInputData(ds);
         if (m == "skewness" || m == "skew") {
@@ -1546,7 +1642,7 @@ bool VtkMeshSession::computeQuality(
         } else if (m == "volume") {
             mq->SetHexQualityMeasureToVolume();
             mq->SetTetQualityMeasureToVolume();
-        } else if (m == "jacobian" || m == "nonOrtho") {
+        } else if (m == "jacobian" || m == "scaledjacobian") {
             mq->SetHexQualityMeasureToScaledJacobian();
             mq->SetTetQualityMeasureToScaledJacobian();
             mq->SetQuadQualityMeasureToScaledJacobian();
@@ -1569,7 +1665,11 @@ bool VtkMeshSession::computeQuality(
             out_qstats.maxVal = std::max(out_qstats.maxVal, v);
             sum += v;
             ++out_qstats.totalCells;
-            if (threshold > 0.0 && v > threshold) ++out_qstats.badCells;
+            if (lowerIsWorse) {
+                if (v < threshold) ++out_qstats.badCells;
+            } else if (threshold > 0.0 && v > threshold) {
+                ++out_qstats.badCells;
+            }
             all_vals.push_back(v);
         }
 
